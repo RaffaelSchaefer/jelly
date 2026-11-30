@@ -201,6 +201,63 @@ ausführen, dazu die Prüfungen von Client und Server, denn beide nutzen das Pak
   anderen gemalt (`paintNewsTitle` in `view.ts`), im Canvas des Renderers, nachdem der Raum herauskopiert ist. Bis das
   Modell da ist, steht das flache Logo, ein Vorspann wechselt nie mittendrin. Ansehen:
   `/scripts/news-check.html?slow=4`, mit `notitle` das flache Logo.
+- Wohnzimmer der Jellies, die Bühne der Karte, solange keine LAN läuft: `packages/jelly-stage/src/livingRoom.glb` aus `apps/client/blender/build_living_room.py`, ohne
+  `.blend` (`blender --background --factory-startup --python blender/build_living_room.py -- --export --check`, danach
+  Vite neu starten). Ein Raum mit offener Front (20,8 × 15,6 Jelly-Einheiten), die Mitte des Teppichs bleibt frei für
+  etwa 7 Jellies (`FREE`, `--check` prüft Umrisse von oben dagegen). Das GLB trägt keine Bilder (die CSP der App kennt
+  kein `blob:`): Ein Material heißt `room_<key>`, sein Bild liegt als `<key>.webp` in
+  `packages/jelly-stage/art/living-room/`, `pnpm pictures` schreibt daraus `livingRoomPictureData.ts`. Gekachelt:
+  `floor`, `wall`, `couch`, `wood`, `fabric` (fast weiß, `fabric_<farbe>` färbt es mit der Grundfarbe). Eigene UVs von
+  0 bis 1: `rug`, `poster_a`, `poster_b`, `arcade_side` und je Bereich ein Atlas `atlas_media`, `atlas_desk`,
+  `atlas_lounge`, `atlas_corner` (2048 px). Die Teile stehen in `apps/client/blender/living_room/`: `kit.py`
+  (Maße, `MATERIALS`, Bausteine) und ein Modul je Bereich (`AREAS` im Bauskript). Alle einfarbigen Meshes eines
+  Bereichs teilen sich eigene UVs (`unwrap`, `project`, `pack`) und das Material `room_atlas_<bereich>`. Projektion und
+  Packen richten sich nur danach, wo eine Fläche liegt, nie nach Index: Blender nummeriert Flächen mancher Meshes von
+  Lauf zu Lauf anders, und sein eigener Packer legt Inseln jedes Mal anders ab. Wer eine Form ändert, ändert die UVs
+  seines Bereichs und malt dessen Atlas neu.
+- Wohnzimmer bemalen: Die Bilder stammen aus MaterialCraft (Kacheln, `living_room/textures/`) und TextureCraft (gemalt),
+  beide über ihren Steuerkanal bedient (`--control <port>`, Token in `$TMPDIR`, `command.list`, `command.run`), denn
+  eine CLI liegt den Apps nicht bei. Je Bereich: `--paint <ordner>` am Bauskript schreibt `<bereich>.glb` (jedes Mesh
+  ein Teil `<farbe>__<name>`) und `<bereich>.json`, danach malt `living_room/paint/<bereich>/paint_<bereich>.py` mit
+  `paintkit.py` den Atlas von Grund auf: Füllungen je Teil, weich gebackene Schatten, Linien und Formen über
+  3D-Punkte auf der Oberfläche, nie über feste UV-Zahlen. Ecke und Lounge brauchen vorher `export.py` bzw.
+  `tools/prep.py`. Die TextureCraft-Projekte (`*.tcraft`, je gut 20 MB) liegen daneben und sind von Git ausgenommen.
+  Screenshots aus TextureCraft gehen bei verdecktem Fenster nicht, ansehen in Blender mit `paint/tools/look.py`.
+- Wohnzimmer auf der Bühne: `@jelly/stage/living-room` (`livingRoom.ts`: `loadLivingRoom`, `updateLivingRoom`,
+  `disposeLivingRoom`) baut das GLB als eine `Group`, zusammengefasst zu rund 30 Meshes
+  (`livingRoomMerge.ts`). Das Aussehen folgt dem Materialnamen (`livingRoomLayout.ts`, `livingRoomMaterials.ts`),
+  Unbekanntes bleibt matt in seiner Grundfarbe, Bild mal Grundfarbe. Bilder kommen als Data-URL über `Image`
+  (`livingRoomPictures.ts`), nie über eine blob-URL. Glühbirnen, Lampe und Lüfter erkennt es am Objektnamen
+  (`garland_bulb`, `lamp_shade`, `pc_fan`), `led` fließt durch die Leuchtfarben, `screen_tv`, `screen_monitor` und
+  `screen_arcade` spielen Pixel-Shader (`shaders/room*.glsl`). Alles läuft am Takt `VENUE_TIME`, mit weniger Bewegung
+  steht es still. Der Teppich zeichnet nach dem Boden ohne Tiefe, so fallen die Schatten der Jellies auf ihn.
+  `livingRoomModel.test.ts` prüft Maße, freien Kreis und Namen gegen das GLB. Ansehen:
+  `/scripts/living-room-check.html?view=whole` in der Browser-Vorschau (Parameter im Kopf von
+  `apps/client/scripts/living-room-check.mjs`: Ansichten `whole`, `top`, `low`, `tv`, `desk`, `couch`, `corner`,
+  `window`, `arcade`, `shelf`, dazu `still`, `optimized`, `outline=0`, `bench`, `csp` für die CSP der App).
+- Look des Wohnzimmers: Das Licht gehört dem Zimmer, die Lichter der Bühne bleiben, wie sie sind
+  (`livingRoomLights.ts`, `shaders/roomLight.glsl`, `roomSurface.*`): Himmelslicht mit Verlauf, Toon-Bänder,
+  Lichtinseln von Lampe, Fernseher, Neonschild, Automat, Monitoren und PC je Vertex, Mondlicht durchs Fenster und der
+  Schein von Lichterkette und LED-Rahmen je Pixel. Wo ein Licht steht, liest es aus den Objektnamen in `LIGHT_OBJECTS`,
+  Glanz und Plüsch aus `FINISH_BY_OBJECT`: Wer in Blender ein Objekt umbenennt, schaltet das ab,
+  `livingRoomModel.test.ts` prüft jeden Namen. Beleuchtete Meshes teilt `livingRoomSplit.ts` an langen Kanten, weil
+  das Licht je Vertex rechnet. Die Tinte (`livingRoomInk.ts`, `livingRoomInkShape.ts`, `shaders/roomInk.*`) folgt dem
+  Jelly: Breite `INK_WIDTH` wie dessen Outline, mindestens ein Pixel, höchstens 0,3 der Breite eines Teils, Farbe je
+  Teil aus seiner eigenen (`findInk`: halb so hell, gesättigt, nie Schwarz), bei Atlas-Teilen aus dem Bild. Zwei
+  zusammengefasste Hüllen, eine für geschlossene Teile und eine für Flächen, im optimierten Modus aus
+  (`loadLivingRoom({ optimized })`). Alles zeichnet nur Vorderseiten, offene Teile bekommen beim Zusammenfassen
+  gedrehte Kopien. Kontaktschatten unter den Möbeln: `livingRoomContact.ts`.
+- Wohnzimmer auf der Karte: Ohne laufende LAN antwortet `GET /v1/stage` mit `409 no_active_lan`. `get_map_state`
+  (`commands/stage.rs`, `unless_no_lan`) gibt dann `stage: null` zurück, dazu immer `resident` (das eigene Jelly aus
+  `me`). `readState` der Quelle löst mit `null` auf, die Ansicht ruft nur `onNoStage` und wechselt nie von selbst: Die
+  Seite ruft `view.setHome({ resident, optimized })` und beim nächsten geglückten Lesen `setHome(null)`
+  (`src/map/home.ts`). Das Zimmer kommt über die Option `livingRoom` als eigener Chunk (rund 3,5 MB) und lädt erst
+  beim Betreten. Im Paket: `home.ts` (reine Regeln: Bewohner als Spieler mit Level 0, sein Weg im freien Kreis nur aus
+  der Uhr, Punkte fürs Einpassen, Schwenkbereich), `homeStage.ts` (Zimmer bauen und freigeben, Halle verstecken),
+  `homeView.ts`, `homeFit.ts` und `cameraFit.ts` (Kamera zeigt das ganze Zimmer samt Rückwand, nächster Zoom 3×).
+  Zu Hause sind Suche, Hervorheben, Ausflug, Dazustellen, Stapel, Partner-Emotes und der News-Knopf aus, auch per
+  Taste. Andere Jellies zu Hause bräuchten den Server. Die Bühne der Server-Seite zeigt das Zimmer noch nicht. In der
+  Browser-Vorschau `/map.html#home` und `/map.html#lan-ende` (LAN endet nach 10 Sekunden und beginnt nach 20 wieder).
 - Testbild der Bühnenleinwände: Zwischen den Sendungen zeigen beide Leinwände `art/backdrops/testcard.webp` statt des
   Equalizers. `pnpm pictures` schreibt dazu `src/newsTestCardData.ts` (vom Formatieren ausgenommen, der Test prüft beide
   Datenmodule). `src/newsTestCard.ts` dekodiert das Bild beim ersten Bedarf, bis dahin läuft der Equalizer.
