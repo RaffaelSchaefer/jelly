@@ -71,6 +71,11 @@ laufende LAN offen. Den Zauberladen zeigt `/shop.html`, mit `?optimized`, `?ruhi
 
 Ohne Hash bestätigt die Vorschau einen Kauf nach 250 ms.
 
+Die Karte zeigt `/map.html` mit der Halle der Server-Demo, auch mit `?optimized`, `?ruhig` und
+`?fps=60`. `#news` spielt die Jelly-News, `#home` zeigt das Wohnzimmer, das ohne laufende LAN statt
+der Halle dasteht, und `#lan-ende` lässt die LAN nach 10 Sekunden enden und nach weiteren 20 wieder
+beginnen, immer im Wechsel.
+
 ## Server
 
 Die App braucht einen laufenden Jelly-Server. Rust spricht mit ihm über HTTP und hält das Secret,

@@ -1,7 +1,7 @@
 /**
- * Die Leiste unten: wo das eigene Jelly gerade ist, Suchen und Hervorheben, dann die Kamera. Die
- * Knöpfe zeigen nur Symbole, ihr Tooltip nennt Aktion und Taste. Die Kamera-Knöpfe verbindet
- * `zoom.ts`, die Suche `search.ts`.
+ * Die Leiste unten: wo das eigene Jelly gerade ist, Suchen und Hervorheben (`#lan-tools`, ohne LAN
+ * verborgen, `home.ts`), dann die Kamera. Die Knöpfe zeigen nur Symbole, ihr Tooltip nennt Aktion
+ * und Taste. Die Kamera-Knöpfe verbindet `zoom.ts`, die Suche `search.ts`.
  *
  * @module
  */
@@ -10,8 +10,9 @@ import type { CameraReading } from "@jelly/stage";
 
 import { knownPetColor, PET_COLORS } from "../pet";
 
-const TEXT_HOME = "Am Platz";
+const TEXT_SEAT = "Am Platz";
 const TEXT_TRIP = "Auf Ausflug";
+const TEXT_AT_HOME = "Zu Hause";
 
 /** Wo das eigene Jelly gerade ist. */
 export interface OwnPlace {
@@ -21,6 +22,8 @@ export interface OwnPlace {
   /** Es steht dort in einer Polonaise (`conga.ts`). */
   isConga: boolean;
   isOnTrip: boolean;
+  /** Es läuft keine LAN, das Jelly ist im Wohnzimmer (`home.ts`). */
+  isHome: boolean;
 }
 
 /** Was die Knöpfe der Leiste auslösen. */
@@ -45,9 +48,10 @@ export function formatZoom(factor: number): string {
 
 /** Was der Zustand des eigenen Jellys sagt. */
 function describePlace(place: OwnPlace): string {
+  if (place.isHome) return TEXT_AT_HOME;
   if (place.targetName !== null)
     return `${place.isConga ? "Polonaise mit" : "Bei"} ${place.targetName}`;
-  return place.isOnTrip ? TEXT_TRIP : TEXT_HOME;
+  return place.isOnTrip ? TEXT_TRIP : TEXT_SEAT;
 }
 
 /** Tasten der Leiste: F öffnet die Suche, H lässt das eigene Jelly leuchten. */

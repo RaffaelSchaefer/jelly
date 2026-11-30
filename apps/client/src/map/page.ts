@@ -7,6 +7,7 @@
 
 import type { StageHighlight, StagePlayer, StagePoint, StageView } from "@jelly/stage";
 
+import type { Resident } from "../pet";
 import type { JellyMenu } from "./actions";
 import type { Dock } from "./dock";
 import type { GlassLayer } from "./glass";
@@ -53,6 +54,8 @@ export interface MapPage {
   highlight: StageHighlight | null;
   /** Die Jellies vom letzten Lesen, für Namen. */
   players: StagePlayer[];
+  /** Solange keine LAN läuft, das eigene Jelly im Wohnzimmer (`home.ts`), sonst `null`. */
+  home: Resident | null;
   /** Abstand zur Uhr des Servers vom letzten Lesen. */
   clockOffset: number;
   /** Ein Aufruf läuft. Sie laufen einzeln, damit keiner einen neueren überholt. */
@@ -112,6 +115,7 @@ export function showOwnPlace(page: MapPage) {
           targetName: page.targetId === null ? null : findName(page, page.targetId),
           isConga: countConga(readCongaScene(page), page.targetId) > 0,
           isOnTrip: page.destination !== null,
+          isHome: false,
         }
       : null,
   );

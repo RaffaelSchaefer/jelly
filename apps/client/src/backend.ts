@@ -25,6 +25,7 @@ import type {
   InviteAnswer,
   PartnerInvite,
   PetColor,
+  Resident,
   ServerEvent,
   Settings,
   Stage,
@@ -115,7 +116,10 @@ export interface MapState {
   nearDistance: number;
   /** Der laufende Ausflug des eigenen Jellys. */
   trip: StageTrip | null;
-  stage: Stage;
+  /** `null`, solange keine LAN läuft: Dann zeigt die Karte das Wohnzimmer. */
+  stage: Stage | null;
+  /** Wie das eigene Jelly aussieht, für das Wohnzimmer. */
+  resident: Resident;
 }
 
 /** Liest, was die Karte zeigt (`get_map_state`). */

@@ -4,8 +4,10 @@
  * Jellies (`previewConga.ts`). Die Desktop-App lädt diese Datei nie.
  *
  * Abfragen und Hash: `map.html?optimized` zeigt den optimierten Modus, `?fps=60` oder `?fps=max`
- * eine andere Bildrate. `map.html#news` spielt die Jelly-News, wiederholt mit Pause
- * (`previewNews.ts`), auch zusammen wie `map.html?optimized&fps=60#news`.
+ * eine andere Bildrate, `?ruhig` weniger Bewegung. `map.html#news` spielt die Jelly-News,
+ * wiederholt mit Pause (`previewNews.ts`), auch zusammen wie `map.html?optimized&fps=60#news`.
+ * `map.html#home` zeigt das Wohnzimmer ohne LAN, `map.html#lan-ende` den Wechsel dorthin und zurück
+ * (`previewHome.ts`).
  *
  * @module
  */
@@ -16,6 +18,7 @@ import type {
   StageMove,
   StagePlayer,
   StagePoint,
+  StageState,
   StageTrip,
   StreamListener,
 } from "@jelly/stage";
@@ -26,6 +29,7 @@ import type { MapSource } from "./source";
 
 import { FRAME_RATE, PREVIEW_CATALOG, PREVIEW_ME, PREVIEW_RULES, type PartnerInvite } from "../pet";
 import { createCongaPreview, type CongaPreview } from "./previewConga";
+import { createHomePreview } from "./previewHome";
 import { createNewsPreview } from "./previewNews";
 import { positionAt } from "./previewNewsWalks";
 import { createStackPreview } from "./previewStacks";
@@ -336,6 +340,28 @@ function createSend(readListener: () => StreamListener | null) {
   return { send, lastMove: (playerId: number) => lastMoves.get(playerId) };
 }
 
+/** Was sich in der Halle der Vorschau bewegt: Türme, Polonaise und die Jelly-News. */
+interface PreviewLife {
+  stacks: ReturnType<typeof createStackPreview>;
+  conga: CongaPreview;
+  news: ReturnType<typeof createNewsPreview>;
+}
+
+/** Der Stand der Halle, wie ihn sonst `GET /v1/stage` liefert. */
+function readHall(areas: StageArea[], players: StagePlayer[], life: PreviewLife): StageState {
+  const { stacks, conga, news } = life;
+  return {
+    last_event_id: 0,
+    server_time: Date.now(),
+    room: { width: 100, height: 100, unit: "percent", ...DEMO_HALL },
+    areas,
+    players,
+    moves: [...stacks.moves(), ...conga.moves(), ...news.moves()],
+    stacks: stacks.list(),
+    gathering: news.gathering(),
+  };
+}
+
 /**
  * Eine Bühne, die nur im Speicher lebt. Ereignisse gibt es hier nur für Aufforderungen, Licht,
  * Stapel, das Ende der Polonaise und die Jelly-News.
@@ -347,6 +373,7 @@ export function createPreviewSource(): MapSource {
   const { send, lastMove } = createSend(() => listener);
   const conga = createCongaPreview(players, areas, send);
   const { trips, stacks, isBusy, actions } = createOwnPreview(players, send, lastMove, conga);
+  const home = createHomePreview(location.hash, players[0]);
   const news = createNewsPreview(location.hash, {
     players,
     areas,
@@ -362,28 +389,24 @@ export function createPreviewSource(): MapSource {
     startStack: stacks.startStack,
     joinStack: stacks.joinStack,
     leaveStack: stacks.leaveStack,
+    // Ohne LAN keine Bühne, wie `get_map_state` in der App.
     readState: () =>
-      Promise.resolve({
-        last_event_id: 0,
-        server_time: Date.now(),
-        room: { width: 100, height: 100, unit: "percent", ...DEMO_HALL },
-        areas,
-        players,
-        moves: [...stacks.moves(), ...conga.moves(), ...news.moves()],
-        stacks: stacks.list(),
-        gathering: news.gathering(),
-      }),
+      Promise.resolve(
+        home.isLanRunning() ? readHall(areas, players, { stacks, conga, news }) : null,
+      ),
     readCatalog: () => Promise.resolve(PREVIEW_CATALOG),
     subscribe: (_firstEventId, next) => {
       listener = next;
       next.onConnectionChange(true);
       startWalks(players, (player) => isBusy(player) || news.isBusy(player.id), send.move);
       news.start();
+      home.start(next);
     },
     // Die Vorschau teilt keine Einstellungen mit dem Pet: `map.html?optimized&fps=60` zeigt sie.
     readOwn: () => ({
       id: OWN_ID,
-      reducedMotion: false,
+      home: home.isLanRunning() ? null : home.resident,
+      reducedMotion: new URLSearchParams(location.search).has("ruhig"),
       optimizedRendering: new URLSearchParams(location.search).has("optimized"),
       frameLimit: previewFrameLimit(),
       nearDistance: PREVIEW_RULES.near_distance,

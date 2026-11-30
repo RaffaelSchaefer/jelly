@@ -205,6 +205,12 @@ export interface StagePlayer {
 }
 
 /**
+ * Das eigene Jelly, wie es ohne laufende LAN im Wohnzimmer steht (Rust: `Resident`, auf der Bühne
+ * `HomeResident`).
+ */
+export type Resident = Pick<StagePlayer, "id" | "name" | "color" | "equipped">;
+
+/**
  * Raumkarte und wer gerade auf der Bühne steht (Rust: `Stage`, `StageArea`). Abwesende filtert
  * schon der Server.
  */
