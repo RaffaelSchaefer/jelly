@@ -1,4 +1,8 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": ["src/newsPictureData.ts", "src/newsTestCardData.ts"]
+  "ignorePatterns": [
+    "src/newsPictureData.ts",
+    "src/newsTestCardData.ts",
+    "src/livingRoomPictureData.ts"
+  ]
 }
