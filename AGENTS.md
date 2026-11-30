@@ -256,7 +256,7 @@ ausführen, dazu die Prüfungen von Client und Server, denn beide nutzen das Pak
   der Uhr, Punkte fürs Einpassen, Schwenkbereich), `homeStage.ts` (Zimmer bauen und freigeben, Halle verstecken),
   `homeView.ts`, `homeFit.ts` und `cameraFit.ts` (Kamera zeigt das ganze Zimmer samt Rückwand, nächster Zoom 3×).
   Zu Hause sind Suche, Hervorheben, Ausflug, Dazustellen, Stapel, Partner-Emotes und der News-Knopf aus, auch per
-  Taste. Andere Jellies zu Hause bräuchten den Server. Die Bühne der Server-Seite zeigt das Zimmer noch nicht. In der
+  Taste. Andere Jellies zu Hause bräuchten den Server. Das Zuhause gibt es nur auf der Karte der App: Die Bühne der Server-Seite (Beamer) braucht es nicht und bleibt ohne LAN bei der leeren Halle. In der
   Browser-Vorschau `/map.html#home` und `/map.html#lan-ende` (LAN endet nach 10 Sekunden und beginnt nach 20 wieder).
 - Testbild der Bühnenleinwände: Zwischen den Sendungen zeigen beide Leinwände `art/backdrops/testcard.webp` statt des
   Equalizers. `pnpm pictures` schreibt dazu `src/newsTestCardData.ts` (vom Formatieren ausgenommen, der Test prüft beide
