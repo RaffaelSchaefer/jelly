@@ -17,6 +17,12 @@ import type { StageCatalog, StageMove, StageState } from "./types.ts";
 
 import { createViewCamera, type ViewCamera } from "./cameraControls.ts";
 import { createHall, type Hall } from "./hall.ts";
+import {
+  createHomeStage,
+  readCameraRoom,
+  type HomeStage,
+  type LivingRoomModule,
+} from "./homeStage.ts";
 import { NO_INSETS, type StageInsets } from "./insets.ts";
 import { createJellyCast } from "./jellies.ts";
 import { LENS_RANGE } from "./lens.ts";
@@ -34,8 +40,20 @@ export interface StageViewOptions {
   source: StageSource;
   /** After every read of the state. */
   onState?: (state: StageState) => void;
-  /** After a read of the state failed. */
+  /** After a read of the state failed, or the living room could not be built. */
   onError?: (error: unknown) => void;
+  /**
+   * After a read found no stage, as while no LAN runs. The view keeps showing what it shows: the
+   * page decides what that means, such as with `setHome`.
+   */
+  onNoStage?: () => void;
+  /**
+   * Loads `@jelly/stage/living-room` for the home, as `() => import("@jelly/stage/living-room")`.
+   * The view calls it when it first shows the home, so a page that loads it lazily carries nothing
+   * of the room (its model and pictures are about 2.8 MB) until then. Without it the home shows its
+   * resident on the floor of the hall.
+   */
+  livingRoom?: () => Promise<LivingRoomModule>;
   /** When the event stream opens or breaks. */
   onConnectionChange?: (isOpen: boolean) => void;
   /** Strength of the fisheye, see {@link LENS_RANGE}. */
@@ -94,6 +112,8 @@ export interface StageMemory {
   screen: StageScreen | null;
   stage: StageScene;
   hall: Hall;
+  /** The living room in place of the hall, while the page shows the home. */
+  home: HomeStage;
   lens: LensPass;
   cast: JellyCast;
   roomMarks: RoomMarks;
@@ -116,6 +136,7 @@ export function createMemory(options: StageViewOptions): StageMemory {
   const stage = createStageScene();
   const cast = createJellyCast();
   const hall = createHall(stage.scene);
+  const home = createHomeStage();
   const lens = createLensPass(options.lensStrength ?? LENS_RANGE.usual);
   stage.scene.add(cast.root);
   const roomMarks = createRoomMarks(stage.scene);
@@ -138,13 +159,14 @@ export function createMemory(options: StageViewOptions): StageMemory {
     screen: null,
     stage,
     hall,
+    home,
     lens,
     cast,
     roomMarks,
     marks: { ownId: null, targetId: null },
     camera: createViewCamera({
       stage,
-      hall,
+      readRoom: () => readCameraRoom(home, hall),
       canvas: options.canvas,
       lens,
       readInsets,

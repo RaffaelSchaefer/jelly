@@ -34,4 +34,6 @@ export type { CameraReading } from "./cameraControls.ts";
 export type { NewsCameraMode, NewsReading } from "./newsCameraRig.ts";
 export type { JellyOnScreen, StageMarks } from "./overlay.ts";
 export type { StageInsets } from "./insets.ts";
+export type { HomeResident, StageHome } from "./home.ts";
+export type { LivingRoomModule } from "./homeStage.ts";
 export { createStageView, type StageView, type StageViewOptions } from "./view.ts";

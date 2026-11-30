@@ -236,10 +236,15 @@ function findMiddle(box: TextBox) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
+/** Returns name and level of a jelly. Level 0 is none, as at home without a LAN. */
+function nameLabel(player: LabelAnchor["player"]): string {
+  return player.level > 0 ? `${player.name} · ${player.level}` : player.name;
+}
+
 /** Writes name and level below a jelly, if there is room. */
 function drawName(context: CanvasRenderingContext2D, anchor: LabelAnchor, room: TextRoom): void {
   const size = useFont(context, findTextHeight(anchor) * NAME_FONT_SHARE);
-  const text = `${anchor.player.name} · ${anchor.player.level}`;
+  const text = nameLabel(anchor.player);
   const box = placeName(anchor, size, context.measureText(text).width + OUTLINE_PIXELS, false);
   if (claimBox(room, box)) {
     writeOutlined(context, text, findMiddle(box));
@@ -259,7 +264,7 @@ function drawMarkedName(
 ): void {
   const pixels = findTextHeight(anchor) * NAME_FONT_SHARE * MARKED_NAME_SCALE;
   const size = useFont(context, pixels, MARKED_NAME_WEIGHT);
-  const text = `${anchor.player.name} · ${anchor.player.level}`;
+  const text = nameLabel(anchor.player);
   const width = context.measureText(text).width + OUTLINE_PIXELS;
   const box = placeName(anchor, size, width, hasMarker(anchor, marks));
   while (!isFree(room.taken, box)) {

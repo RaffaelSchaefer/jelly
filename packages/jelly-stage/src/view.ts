@@ -2,51 +2,36 @@
  * The stage as a view on a canvas: keeps the state from a source and shows it as a 3D room every
  * frame. three.js renders into its own canvas, which is copied into the visible canvas together with
  * the texts, so a recording of the canvas shows everything. `viewData.ts` reads the state,
- * `viewMemory.ts` holds what the view keeps.
+ * `viewFrame.ts` paints a frame, `viewMemory.ts` holds what the view keeps. While no LAN runs the
+ * page can show the living room instead of the hall (`setHome`, `homeView.ts`).
  *
  * @module
  */
 
 import type { CameraControls } from "./cameraControls.ts";
-import type { CongaFrame } from "./congaLines.ts";
+import type { StageHome } from "./home.ts";
 import type { FrameLimit } from "./framePacing.ts";
-import type { JellySpot } from "./jellies.ts";
 import type { ScreenPoint } from "./lens.ts";
-import type { NewsCameraFrame } from "./newsCameraRig.ts";
-import type { NewsGaze } from "./newsShots.ts";
 import type { StageMove, StagePoint, StageStack } from "./types.ts";
-import type { FloorPoint, ScenePoint } from "./world.ts";
 
-import { findCongaLines, gatherCongas, NO_CONGA } from "./congaLines.ts";
-import { updateEffects, type StageEffect } from "./effects.ts";
 import { pickEdgeHint } from "./edgeHints.ts";
 import { pickFloor, readPickView } from "./floorPicking.ts";
-import { fitCanvas, startFrameLoop } from "./frameLoop.ts";
+import { startFrameLoop } from "./frameLoop.ts";
+import { fitShownRoom } from "./homeFit.ts";
+import { readCameraRoom } from "./homeStage.ts";
+import { setHome } from "./homeView.ts";
 import { NO_INSETS } from "./insets.ts";
-import { JELLY_HEIGHT, updateJellies, WINNER_SCALE } from "./jellies.ts";
-import { bendToLens } from "./lens.ts";
-import { applyLens } from "./lensPass.ts";
-import { findPositions, findPresenter, findWinner, isNewsOnAir, listHighlighted } from "./moves.ts";
-import { findTextBounds } from "./newsCameraBounds.ts";
-import { castNews } from "./newsCameraCast.ts";
-import { stepNews } from "./newsDirector.ts";
-import { updateNewsSet } from "./newsSet.ts";
-import { paintNewsTitle } from "./newsTitle.ts";
+import { pulseJelly } from "./jellies.ts";
 import {
   isOwnAt,
   locateJelly,
-  measureAnchors,
-  paintOverlay,
   pickAvailable,
   type JellyOnScreen,
   type StageMarks,
 } from "./overlay.ts";
-import { updateRoomMarks } from "./roomMarks.ts";
-import { findViewer, isInFront, projectToScreen, resizeStageScene } from "./scene.ts";
-import { updateVenue } from "./venue.ts";
 import { readMoves, reload } from "./viewData.ts";
-import { createMemory, type StageMemory, type StageViewOptions } from "./viewMemory.ts";
-import { findSnackRunners } from "./walking.ts";
+import { paintFrame } from "./viewFrame.ts";
+import { createMemory, type StageViewOptions } from "./viewMemory.ts";
 
 export type { StageViewOptions } from "./viewMemory.ts";
 
@@ -80,185 +65,14 @@ export interface StageView extends CameraControls {
   readMove: (playerId: number) => StageMove | null;
   /** Returns the running stacks, kept up to date by `stack.changed` between two reads. */
   readStacks: () => StageStack[];
-}
-
-/** What everything in a frame plays from besides the view. */
-interface FrameStep {
-  /** The moves as the stage plays them in this frame, see `readMoves`. */
-  moves: ReadonlyMap<number, StageMove>;
-  /** Where these moves put every jelly, by player ID. */
-  positions: Map<number, FloorPoint>;
-  /** The conga lines of this frame: who dances and where a garland hangs. */
-  congas: CongaFrame;
-  seconds: number;
-  now: number;
-}
-
-/** What the jellies need in a frame besides the view. */
-interface JellyStep extends FrameStep {
-  /** Where they look while the news are filmed, null: into the camera. */
-  gaze: NewsGaze | null;
-}
-
-/** Moves every jelly one frame on and returns where they stand now. */
-function moveJellies(memory: StageMemory, step: JellyStep): JellySpot[] {
-  const time = performance.now() / 1000;
-  const { moves, positions, seconds, now } = step;
-  const serverTime = now + memory.clockOffset;
-  const { size, platforms } = memory.hall;
-  const { ownId, highlight } = memory.marks;
-  memory.highlighted = highlight ? listHighlighted(positions, ownId, highlight, size) : new Set();
-  const spots = updateJellies(memory.cast, {
-    positions,
-    moves,
-    stacks: memory.state?.stacks ?? [],
-    dancers: step.congas.dancers,
-    serverTime,
-    viewer: findViewer(memory.stage.camera),
-    gaze: step.gaze,
-    camera: memory.stage.camera.position,
-    effects: memory.effects,
-    visitors: findSnackRunners(moves),
-    platforms,
-    winnerId: findWinner(memory.state?.gathering ?? null, serverTime),
-    presenterId: findPresenter(memory.state?.gathering ?? null, serverTime),
-    seconds,
-    time,
-    now,
-    reducedMotion: memory.reducedMotion,
-  });
-  if (!memory.reducedMotion) {
-    updateVenue(time);
-  }
-  return spots;
-}
-
-/** Moves the marks in the room: lights, rings and the pointer at the own goal. */
-function moveRoomMarks(memory: StageMemory, spots: JellySpot[], step: FrameStep) {
-  const { moves, seconds, now } = step;
-  const { ownId, destination = null } = memory.marks;
-  updateRoomMarks(memory.roomMarks, {
-    spots,
-    effects: memory.effects,
-    moves,
-    stacks: memory.state?.stacks ?? [],
-    congas: step.congas,
-    platforms: memory.hall.platforms,
-    room: memory.hall.size,
-    lit: memory.highlighted,
-    ownId,
-    hoveredId: memory.hovered.isOwn ? ownId : memory.hovered.playerId,
-    destination,
-    seconds,
-    now,
-    serverTime: now + memory.clockOffset,
-    reducedMotion: memory.reducedMotion,
-  });
-}
-
-/** Puts up the studio of the news on air: the desk in front of the presenter, the screens. */
-function dressStudio(memory: StageMemory, spots: JellySpot[], step: FrameStep): void {
-  const { state, hall } = memory;
-  updateNewsSet(memory.newsSet, {
-    live: memory.news.live,
-    gathering: state?.gathering ?? null,
-    players: state?.players ?? [],
-    moves: step.moves,
-    platforms: hall.platforms,
-    room: hall.size,
-    spots,
-    serverTime: step.now + memory.clockOffset,
-    reducedMotion: memory.reducedMotion,
-  });
-}
-
-/** Moves the news one frame on. Returns the effects of a report that just came on. */
-function directNews(memory: StageMemory, now: number): StageEffect[] {
-  return stepNews(memory.news, {
-    gathering: memory.state?.gathering ?? null,
-    players: memory.state?.players ?? [],
-    catalog: memory.catalog,
-    serverTime: now + memory.clockOffset,
-    now,
-  });
-}
-
-/** What the news camera films in a frame: the report on air and, only while it films, the cast. */
-function readNewsFrame(memory: StageMemory, step: FrameStep): NewsCameraFrame {
-  const { state, news, hall } = memory;
-  return {
-    live: news.live,
-    reducedMotion: memory.reducedMotion,
-    readCast: () =>
-      castNews({
-        players: state?.players ?? [],
-        moves: step.moves,
-        stacks: state?.stacks ?? [],
-        areas: state?.areas ?? [],
-        platforms: hall.platforms,
-        room: hall.size,
-        positions: step.positions,
-        presenterId: news.live?.show.presenterId ?? null,
-        sizes: { jellyHeight: JELLY_HEIGHT, presenterScale: WINNER_SCALE },
-      }),
-  };
-}
-
-/**
- * Returns the conga lines of a frame. None while the news are on air: their camera wants calm heads
- * and free faces, and a follow outlasts a gathering.
- */
-function readCongas(
-  memory: StageMemory,
-  positions: ReadonlyMap<number, FloorPoint>,
-  serverTime: number,
-): CongaFrame {
-  const { players = [], gathering = null } = memory.state ?? {};
-  if (isNewsOnAir(gathering, serverTime)) return NO_CONGA;
-  return gatherCongas(findCongaLines(players, serverTime), positions);
-}
-
-/** Moves everything one frame on, renders the room and paints it with the texts. */
-function paintFrame(
-  memory: StageMemory,
-  context: CanvasRenderingContext2D,
-  seconds: number,
-  density: number,
-): void {
-  const now = Date.now();
-  const { stage } = memory;
-  memory.effects = updateEffects(memory.effects, directNews(memory, now), now);
-  const serverTime = now + memory.clockOffset;
-  const players = memory.state?.players ?? [];
-  const moves = readMoves(memory, now);
-  const positions = findPositions(players, moves, serverTime, memory.hall.size);
-  const congas = readCongas(memory, positions, serverTime);
-  const step = { moves, positions, congas, seconds, now };
-  // The news camera goes first, so the jellies sort and turn by the camera of this very frame.
-  const gaze = memory.camera.film(readNewsFrame(memory, step));
-  const spots = moveJellies(memory, { ...step, gaze });
-  moveRoomMarks(memory, spots, step);
-  // After the jellies are sorted: the desk draws right after the presenter.
-  dressStudio(memory, spots, step);
-  const { ownId } = memory.marks;
-  memory.camera.update({ seconds, spots, ownId, reducedMotion: memory.reducedMotion });
-  const size = fitCanvas(context.canvas, context, density);
-  stage.renderer.render(stage.scene, stage.camera);
-  applyLens(memory.lens, stage.renderer);
-  // Copied in the same task as the render, so the WebGL picture is still there.
-  context.drawImage(stage.renderer.domElement, 0, 0, size.width, size.height);
-  const toScreen = (point: ScenePoint) =>
-    isInFront(stage.camera, point)
-      ? bendToLens(projectToScreen(stage.camera, point, size), size, memory.lens.strength)
-      : null;
-  const isFilming = memory.camera.isFilming();
-  memory.anchors = measureAnchors(spots, toScreen, isFilming ? size : null);
-  const insets = memory.options.insets ?? NO_INSETS;
-  const textBounds = isFilming ? findTextBounds(size, insets) : null;
-  Object.assign(memory, paintOverlay(context, { ...memory, size, insets, now, textBounds }));
-  // Last: the opening title of the news covers the room, its texts and the look.
-  paintNewsTitle(memory.newsTitle, context, { ...memory, size, insets, now });
-  memory.options.onFrame?.();
+  /**
+   * Shows the living room with its resident in place of the hall, or with null the hall again. The
+   * page decides, the view never guesses: a read without a stage only reports `onNoStage`. Again
+   * with a home it only updates the resident and the look of the room.
+   */
+  setHome: (home: StageHome | null) => void;
+  /** Lets a jelly bounce and beam, as after a poke in the app. Only this screen sees it. */
+  bounce: (playerId: number) => void;
 }
 
 /**
@@ -283,7 +97,7 @@ export function createStageView(options: StageViewOptions): StageView {
         lensStrength: memory.lens.strength,
         insets: options.insets ?? NO_INSETS,
       };
-      resizeStageScene(memory.stage, memory.screen, memory.hall.size);
+      fitShownRoom(memory.stage, memory.screen, memory);
     },
     onFrame: (seconds, density) => paintFrame(memory, context, seconds, density),
   });
@@ -301,7 +115,8 @@ export function createStageView(options: StageViewOptions): StageView {
     isOwnAt: (point, reach) => isOwnAt(memory, point, reach),
     floorAt: (point) => {
       const view = readPickView(options.canvas, memory.lens);
-      return pickFloor(memory.stage.camera, point, view, memory.hall.size);
+      const { room } = readCameraRoom(memory.home, memory.hall);
+      return pickFloor(memory.stage.camera, point, view, room);
     },
     setReducedMotion: (reduced) => {
       memory.reducedMotion = reduced;
@@ -311,6 +126,8 @@ export function createStageView(options: StageViewOptions): StageView {
     hintAt: (point, reach) => pickEdgeHint(memory.hints, point, reach),
     readMove: (playerId) => readMoves(memory, Date.now()).get(playerId) ?? null,
     readStacks: () => memory.state?.stacks ?? [],
+    setHome: (home) => setHome(memory, home),
+    bounce: (playerId) => pulseJelly(memory.cast, playerId),
     ...memory.camera.controls,
   };
 }

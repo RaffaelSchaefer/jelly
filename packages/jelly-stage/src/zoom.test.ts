@@ -91,6 +91,23 @@ test("zoom stays in its range and zooming out ends at the fitted camera", () => 
   isNear(stage.camera.position.z, stage.home.z);
 });
 
+test("a smaller room stops the zoom earlier and lets the view move over its own floor", () => {
+  const rect = { minX: -10, maxX: 10, minZ: -25, maxZ: 5 };
+  const stage = { ...createStage(), rect, closest: 3 };
+  const zoom = createZoom();
+  zoomAt(zoom, stage, 100);
+  stepZoom(zoom, stage, JUMP);
+  assert.equal(zoom.factor, 3);
+  pinchAt(zoom, stage, { from: { x: 400, y: 300 }, to: { x: 400, y: 300 }, factor: 4 });
+  assert.equal(zoom.factor, 3);
+  const reach = { left: 2, right: 2, back: 2, front: 2 };
+  const home = { x: 0, z: 0 };
+  // Two thirds of the way to the back edge at a zoom of 3, as in any room, but of this floor.
+  const back = limitFocus({ x: 0, z: -99 }, 3, { room: ROOM, rect, home, reach });
+  isNear(back.z, -25 * (2 / 3));
+  isNear(limitFocus({ x: 0, z: -99 }, 3, { room: ROOM, home, reach }).z, -10);
+});
+
 test("a followed own jelly sits under the middle of the free view", () => {
   const stage = createStage();
   const zoom = createZoom();
