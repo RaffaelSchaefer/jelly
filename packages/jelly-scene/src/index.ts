@@ -16,6 +16,7 @@ export {
   type CosmeticLook,
   type CosmeticMode,
 } from "./cosmetic.ts";
+export { showCosmeticPictures } from "./cosmeticPictures.ts";
 export { pulseCosmetics, type CosmeticPulse } from "./cosmeticPulse.ts";
 export {
   animateCrystalBall,

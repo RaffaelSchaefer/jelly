@@ -7,12 +7,16 @@
  * optimierten Körper, `bg` (Hintergrund als CSS-Farbe), `emote` (Schlüssel einer Geste, die
  * dauerhaft läuft), `motion` (volle Bewegung statt reduzierter, etwa fürs Pulsieren), `poke`
  * (Millisekunden bis zu einem Stupser, sonst 1500) und `window` (die Canvas des Pet-Fensters bei
- * dieser Größe in Prozent, sonst 100, statt eines Quadrats). Für Nahaufnahmen ein großes Fenster
- * wählen und ausschneiden.
+ * dieser Größe in Prozent, sonst 100, statt eines Quadrats) und `plain` (ohne die gemalten Bilder
+ * der Cosmetics, einfarbig je Material, für den Vergleich). `csp` setzt vor dem Laden der Bilder
+ * die Regeln der App für Bilder und Anfragen (`img-src` wie in `tauri.conf.json`, als `connect-src`
+ * nur der Socket von Vite) und meldet jeden Verstoß als Fehler in der Konsole: Die Vorschau hat
+ * sonst keine CSP. Für Nahaufnahmen ein großes Fenster wählen und ausschneiden.
  *
  * @module
  */
 
+import { showCosmeticPictures } from "@jelly/scene";
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -28,6 +32,16 @@ const equipped = Object.fromEntries(
     .filter(Boolean)
     .map((cosmetic) => [cosmetic.slot, { key: cosmetic.id, color: tint }]),
 );
+if (PARAMS.has("plain")) showCosmeticPictures(false);
+if (PARAMS.has("csp")) {
+  document.addEventListener("securitypolicyviolation", (event) =>
+    console.error(`CSP: ${event.violatedDirective} ${event.blockedURI}`),
+  );
+  const meta = document.createElement("meta");
+  meta.httpEquiv = "Content-Security-Policy";
+  meta.content = `img-src 'self' asset: http://asset.localhost data:; connect-src ws://${location.host}`;
+  document.head.append(meta);
+}
 if (PARAMS.has("bg")) document.body.style.background = PARAMS.get("bg");
 if (PARAMS.has("window")) {
   // Die Canvas des Pet-Fensters (`pet/layout.ts`), mittig im 384 px breiten Fenster.

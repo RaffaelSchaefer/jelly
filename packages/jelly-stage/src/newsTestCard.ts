@@ -9,6 +9,7 @@
 import { SRGBColorSpace, Texture } from "three";
 
 import { NEWS_TEST_CARD_DATA } from "./newsTestCardData.ts";
+import { decodePicture } from "./pictureBytes.ts";
 
 /** The screens are seen at a slant from the studio shots: sharper there. */
 const ANISOTROPY = 8;
@@ -19,15 +20,15 @@ const CARD: { texture: Texture | null; isDecoded: boolean } = { texture: null, i
 /** Starts decoding the card, once. Outside a browser, as in the tests, there is nothing to decode. */
 function startCard(): void {
   if (CARD.texture || !NEWS_TEST_CARD_DATA || typeof Image === "undefined") return;
-  const image = new Image();
-  const texture = new Texture(image);
+  const texture = new Texture();
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = ANISOTROPY;
   CARD.texture = texture;
-  image.src = NEWS_TEST_CARD_DATA;
-  image
-    .decode()
-    .then(() => {
+  decodePicture(NEWS_TEST_CARD_DATA, true)
+    .then((picture) => {
+      texture.image = picture;
+      // A bitmap is decoded upside down already, an `Image` is turned on upload.
+      texture.flipY = picture instanceof HTMLImageElement;
       texture.needsUpdate = true;
       CARD.isDecoded = true;
     })

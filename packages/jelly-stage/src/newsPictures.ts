@@ -9,22 +9,24 @@
 import type { NewsPicture } from "./newsLines.ts";
 
 import { NEWS_PICTURE_DATA } from "./newsPictureData.ts";
+import { decodePicture, type Picture } from "./pictureBytes.ts";
 
-/** The pictures asked for so far. They decode in the background. */
-const PICTURES = new Map<NewsPicture, HTMLImageElement>();
+/** The pictures asked for so far, null while one decodes in the background or when it failed. */
+const PICTURES = new Map<NewsPicture, Picture | null>();
 
 /** Returns the picture of a key once the browser has decoded it, null before that or without one. */
-export function findNewsPicture(key: NewsPicture | null): HTMLImageElement | null {
+export function findNewsPicture(key: NewsPicture | null): Picture | null {
   const data = key ? NEWS_PICTURE_DATA[key] : undefined;
   // Outside a browser, as in the tests, there is nothing to decode a picture.
   if (!key || !data || typeof Image === "undefined") return null;
-  let picture = PICTURES.get(key);
-  if (!picture) {
-    picture = new Image();
-    picture.src = data;
-    PICTURES.set(key, picture);
+  if (!PICTURES.has(key)) {
+    PICTURES.set(key, null);
+    decodePicture(data).then(
+      (picture) => PICTURES.set(key, picture),
+      () => undefined,
+    );
   }
-  return picture.complete && picture.naturalWidth > 0 ? picture : null;
+  return PICTURES.get(key) ?? null;
 }
 
 /**
@@ -45,11 +47,10 @@ export function fitInside(
 /** Draws a picture whole into a square of `size` around a middle, as a sign on a card. */
 export function drawNewsPicture(
   context: CanvasRenderingContext2D,
-  picture: HTMLImageElement,
+  picture: Picture,
   center: { x: number; y: number },
   size: number,
 ): void {
-  const natural = { width: picture.naturalWidth, height: picture.naturalHeight };
-  const box = fitInside(natural, center, size);
+  const box = fitInside(picture, center, size);
   context.drawImage(picture, box.x, box.y, box.width, box.height);
 }
