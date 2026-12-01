@@ -71,6 +71,11 @@ auseinander, die zu dicht liegen, in derselben Reihenfolge, also mit demselben E
 die Hindernisse sucht jeder Bildschirm selbst, während ein Jelly läuft, können Bildschirme also kurz
 voneinander abweichen. Den Gang zur Snackbar sieht nur ein Bildschirm, der beim Ereignis offen war.
 
+Bis das Skript der Bühne geladen ist, hüpft dort ein Jelly auf einem Ladebalken, nur aus HTML und CSS.
+Die Skripte der Seiten packt der Server beim Start einmal mit gzip (die Bühne von rund 10,1 auf 5,5 MB)
+und schickt sie so jedem Browser, der gzip annimmt. Ein ETag aus ihrem Inhalt lässt den Browser sie
+behalten: Er fragt bei jedem Aufruf nach und lädt sie erst neu, wenn sich der Inhalt geändert hat.
+
 Im Gedränge behalten die vorderen Jellies Namen und Schild. Ein Text, der einen näheren überdecken
 würde, fällt weg, bis wieder Platz ist.
 
