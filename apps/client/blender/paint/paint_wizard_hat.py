@@ -161,7 +161,7 @@ def paint(port):
     p.shade(0.45)
 
     # Felt: a soft cloth grain over cone, brim and hem.
-    p.tile("fabric", [cone_part, brim, hem], scale=2.5, opacity=1.0)
+    p.tile("fabric", [cone_part, brim, hem], scale=2.5, opacity=0.5)
 
     # The folds: a soft darker crease around the cone where it pinches.
     p.layer("folds", [cone_part])

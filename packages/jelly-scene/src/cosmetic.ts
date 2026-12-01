@@ -27,7 +27,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-import { loadCosmeticPicture, pictureOf, plain } from "./cosmeticPictures.ts";
+import { decodeDataUrl, loadCosmeticPicture, pictureOf, plain } from "./cosmeticPictures.ts";
 import { waveUniforms, type CosmeticPulse, type CosmeticWave } from "./cosmeticPulse.ts";
 import bandana from "./cosmetics/bandana.glb?url&inline";
 import batWings from "./cosmetics/bat-wings.glb?url&inline";
@@ -246,12 +246,6 @@ function findModelUrl(key: string) {
 /** Ob es für das Cosmetic schon ein Modell gibt. */
 export function hasCosmeticModel(key: string) {
   return findModelUrl(key) !== undefined;
-}
-
-/** Liest eine Data-URL. `GLTFLoader.load` holte sie per `fetch`. */
-function decodeDataUrl(url: string) {
-  const base64 = url.slice(url.indexOf(",") + 1);
-  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer;
 }
 
 /**

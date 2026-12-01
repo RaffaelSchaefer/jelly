@@ -364,10 +364,12 @@ ausführen, dazu die Prüfungen von Client und Server, denn beide nutzen das Pak
   `packages/jelly-scene/art/cosmetics/<Schlüssel>.webp`, höchstens 40 KB). Es multipliziert die Farbe jedes Materials
   (`PICTURE` in `toon.frag.glsl`): Mittelgrau (linear 0,5) lässt sie, dunkler und heller zeichnet Nähte, Strick,
   Maserung oder Fell hinein. So bleibt Einfärbbares einfärbbar, Neon bleibt ohne Bild. `pnpm pictures` im Paket
-  schreibt daraus `src/cosmeticPictureData.ts` (Data-URLs, vom Formatieren ausgenommen), `cosmeticPictures.ts` lädt sie
-  über ein `Image`: nie ein Bild in die GLB einbetten, der GLTFLoader lüde es über eine blob-URL, die die CSP
-  verbietet. UVs bekommt nur, was in `TEXTURED` steht (`apps/client/blender/unwrap.py`): Der Export legt sie bei jedem
-  Lauf gleich ab und speichert Normalen und UVs quantisiert. Gemalt wird mit TextureCraft über dessen Steuerkanal, je
+  schreibt daraus `src/cosmeticPictureData.ts` (Data-URLs, vom Formatieren ausgenommen), `cosmeticPictures.ts` dekodiert
+  sie aus ihren Bytes (`createImageBitmap`), ohne Bild-Adresse: So gilt weder die CSP der App noch die der
+  Server-Bühne (`img-src 'self'`, dort scheitert auch `data:`). Nie ein Bild in die GLB einbetten, der GLTFLoader
+  lüde es über eine blob-URL, die beide verbieten. UVs bekommt nur, was in `TEXTURED` steht
+  (`apps/client/blender/unwrap.py`): Der Export legt sie bei jedem Lauf gleich ab und speichert Normalen und UVs
+  quantisiert. Gemalt wird mit TextureCraft über dessen Steuerkanal, je
   Cosmetic ein Skript `apps/client/blender/paint/paint_<Schlüssel>.py` mit `paintkit.py`, Kacheln aus MaterialCraft in
   `paint/tiles/`. Ändert sich eine Form, ändern sich ihre UVs: Malskript neu laufen lassen und ansehen. Ablauf in der
   README des Blender-Ordners. Vergleich ohne Bild: `/scripts/cosmetic-check.html?wear=<Schlüssel>&plain`, mit `&csp`

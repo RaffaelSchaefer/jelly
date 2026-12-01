@@ -29,25 +29,46 @@ export function showCosmeticPictures(show: boolean) {
   shown = show;
 }
 
-/**
- * Dekodiert eine Data-URL über ein `Image`: Die CSP der App erlaubt Bildern `data:`, aber weder
- * `fetch` noch die blob-URLs, über die der GLTFLoader eingebettete Bilder lädt.
- */
-function decode(url: string) {
+/** Liest die Bytes einer Data-URL. `fetch` darauf verbietet die CSP der App. */
+export function decodeDataUrl(url: string) {
+  const base64 = url.slice(url.indexOf(",") + 1);
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer;
+}
+
+/** Die Textur zu einem dekodierten Bild. */
+function createPicture(image: ImageBitmap | HTMLImageElement) {
+  const texture = new Texture(image);
+  texture.colorSpace = SRGBColorSpace;
+  // Die UVs kommen aus glTF, dort liegt der Ursprung oben links.
+  texture.flipY = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** Dekodiert über ein `Image` mit der Data-URL. Das erlaubt die CSP der App, die des Servers nicht. */
+function decodeImage(url: string) {
   return new Promise<Texture | null>((resolve) => {
     const image = new Image();
-    image.addEventListener("load", () => {
-      const texture = new Texture(image);
-      texture.colorSpace = SRGBColorSpace;
-      // Die UVs kommen aus glTF, dort liegt der Ursprung oben links.
-      texture.flipY = false;
-      texture.needsUpdate = true;
-      resolve(texture);
-    });
+    image.addEventListener("load", () => resolve(createPicture(image)));
     // Ohne Bild bleibt das Cosmetic einfarbig, wie vor den Bildern.
     image.addEventListener("error", () => resolve(null));
     image.src = url;
   });
+}
+
+/**
+ * Dekodiert das Bild aus seinen Bytes, ohne dass der Browser eine Bild-Adresse lädt. So gilt keine
+ * `img-src`-Regel: Die Seite der Server-Bühne erlaubt Bildern nur `'self'`, also weder `data:` noch
+ * die blob-URLs, über die der GLTFLoader eingebettete Bilder lädt. Die App erlaubt `data:`, darum
+ * bleibt das `Image` der zweite Weg, falls ein Browser so nicht dekodiert.
+ */
+async function decode(url: string) {
+  try {
+    const blob = new Blob([decodeDataUrl(url)], { type: "image/webp" });
+    return createPicture(await createImageBitmap(blob, { colorSpaceConversion: "none" }));
+  } catch {
+    return decodeImage(url);
+  }
 }
 
 /**

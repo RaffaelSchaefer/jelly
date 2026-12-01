@@ -114,10 +114,13 @@ cosmetic looks as it did without one. Neon parts ignore it.
    model instead.
 3. `python3 paint/paint_<id>.py <port>` writes `packages/jelly-scene/art/cosmetics/<id>.webp` (at most
    40 KB), then `pnpm pictures` in `packages/jelly-scene` writes `src/cosmeticPictureData.ts`: the
-   pictures lie in the bundle as data URLs, the app's CSP allows neither `fetch` nor the blob URLs
-   through which three.js loads pictures embedded in a GLB. Never embed a picture in the GLB.
+   pictures lie in the bundle as data URLs and are decoded from their bytes. The app's CSP allows
+   neither `fetch` nor the blob URLs through which three.js loads pictures embedded in a GLB, the
+   server's stage page not even `data:` pictures. Never embed a picture in the GLB.
 4. Compare in the browser preview: `/scripts/cosmetic-check.html?wear=<id>&plain` shows it without its
    picture, `&csp` applies the app's rules for pictures and requests.
+
+Before and after for every painted cosmetic: `apps/client/docs/cosmetic-pictures/`.
 
 The TextureCraft projects (`*.tcraft`) and the paint GLBs are kept out of Git: the scripts paint
 everything from scratch, the export writes the GLBs again.
