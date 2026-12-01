@@ -168,7 +168,8 @@ class Painter:
 
     def fill(self, name, colour, parts=None, **blend):
         """A fill layer in one tone, on `parts` only (all without). `blend` goes to layer.blend, e.g.
-        mode="Multiply", opacity=0.5."""
+        mode="Multiply", opacity=0.5. Without a blend mode it covers every layer below it on its
+        parts, a baked `shade` too: lay fills and patterns first, shade and strokes after."""
         layer = self.s.run("layer.add.fill", {"name": name, "color": colour, "roughness": 0.8, "metallic": 0.0})["layer"]
         if parts:
             self.s.run("layer.set", {"layer": layer, "geometryMask": list(parts)})

@@ -53,15 +53,15 @@ def paint(port):
     body = p.named("Rucksackgrün")[0]
     straps = p.named("Rucksackriemen")[0]
     pocket = p.named("Rucksackcreme__backpack_pocket")[0]
+    # Webbing: a woven grain over the whole strap, then a stitched row along each edge. The frog is
+    # tinted: greys only, darker freckles round its face.
+    p.pattern("webbing", "weave", [straps], low=tone(0.7), high=tone(1.15), scale=42)
+    # After the fills: a fill covers what lies below it, the baked shade too.
     p.shade(0.5)
-
-    # The frog is tinted: greys only. Darker freckles on brow and flanks.
     p.layer("frog freckles", [body])
     for across, up, size in [(-0.11, 0.07, 0.03), (-0.135, 0.03, 0.02), (0.12, 0.06, 0.026), (0.145, 0.02, 0.018), (0.0, 0.12, 0.024), (-0.03, 0.15, 0.016), (-0.15, -0.14, 0.03), (0.15, -0.16, 0.028), (-0.12, -0.2, 0.02), (0.13, -0.22, 0.02)]:
         p.dot(body, frog(across, up), tone(0.62), size * 1.15)
 
-    # Webbing: a woven grain over the whole strap, then a stitched row along each edge.
-    p.pattern("webbing", "weave", [straps], low=tone(0.7), high=tone(1.15), scale=42)
     p.layer("strap stitches", [straps])
     for side in (1, -1):
         for edge in (-0.036, 0.036):
