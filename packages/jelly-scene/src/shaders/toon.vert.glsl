@@ -21,6 +21,9 @@ varying vec3 vGlowRange;
 varying float vFluff;
 varying float vGlass;
 varying float vNeon;
+#ifdef PICTURE
+varying vec2 vUv;
+#endif
 #ifdef SCENE_LIGHT
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
@@ -60,6 +63,9 @@ void main() {
   vFluff = aFluff;
   vGlass = aGlass;
   vNeon = aNeon;
+#ifdef PICTURE
+  vUv = uv;
+#endif
 #ifdef SCENE_LIGHT
   // Lage und Normale in der Welt fürs Licht der Szene. Die Normale kommt aus der Blick-Normale zurück:
   // Die Ansicht dreht nur, und so stimmt sie auch am gestauchten Jelly.

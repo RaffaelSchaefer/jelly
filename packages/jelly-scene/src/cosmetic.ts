@@ -27,6 +27,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
+import { loadCosmeticPicture, pictureOf, plain } from "./cosmeticPictures.ts";
 import { waveUniforms, type CosmeticPulse, type CosmeticWave } from "./cosmeticPulse.ts";
 import bandana from "./cosmetics/bandana.glb?url&inline";
 import batWings from "./cosmetics/bat-wings.glb?url&inline";
@@ -312,7 +313,8 @@ function repeated(values: number[], count: number) {
 
 /**
  * Ein Mesh aus der glTF-Datei in Koordinaten des Jellys, mit Farbe, y-Bereich und Stärke des
- * Leuchtens sowie Flausch, Einfärbung, Glas und Neon je Vertex.
+ * Leuchtens sowie Flausch, Einfärbung, Glas und Neon je Vertex. Dazu die UVs für sein Bild, ohne
+ * UVs im Modell alle null: Der Shader liest sie dann nicht.
  */
 function createPart(mesh: Mesh) {
   const source = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
@@ -326,7 +328,9 @@ function createPart(mesh: Mesh) {
   // Nur was der Shader liest: Mit weiteren Attributen scheiterte das Zusammenfassen an Unterschieden.
   const part = new BufferGeometry();
   part.setAttribute("position", source.getAttribute("position"));
-  part.setAttribute("normal", source.getAttribute("normal"));
+  part.setAttribute("normal", plain(source.getAttribute("normal")));
+  const uv = source.getAttribute("uv") as BufferAttribute | undefined;
+  part.setAttribute("uv", uv ? plain(uv) : repeated([0, 0], count));
   part.setAttribute("aColor", repeated([color.r, color.g, color.b], count));
   part.setAttribute("aGlowRange", repeated([min.y, max.y, glowOf(material)], count));
   part.setAttribute("aFluff", repeated([fluffOf(material)], count));
@@ -415,13 +419,29 @@ export function loadModelParts(url: string): Promise<ReadonlyMap<string, BufferG
   return loading;
 }
 
+/** Modell und Bild je Schlüssel, damit {@link loadCosmetic} immer dasselbe Promise gibt. */
+const LOADED_COSMETICS = new Map<string, Promise<BufferGeometry>>();
+
+/** Lädt Modell und Bild zusammen. Das Bild hängt am Modell, {@link createCosmetic} findet es dort. */
+async function loadWithPicture(key: string, url: string) {
+  const [model, picture] = await Promise.all([loadModel(url), loadCosmeticPicture(key)]);
+  if (picture) model.userData.picture = picture;
+  return model;
+}
+
 /**
- * Lädt das Modell `key` als eine Geometrie, ohne Modell ist das Ergebnis `null`. Für denselben
- * Schlüssel kommt immer dasselbe Promise, so kann React darauf warten.
+ * Lädt das Modell `key` als eine Geometrie, samt seinem gemalten Bild, falls es eins hat. Ohne
+ * Modell ist das Ergebnis `null`. Für denselben Schlüssel kommt immer dasselbe Promise, so kann
+ * React darauf warten.
  */
 export function loadCosmetic(key: string): Promise<BufferGeometry | null> {
   const url = findModelUrl(key);
-  return url ? loadModel(url) : NO_MODEL;
+  if (!url) return NO_MODEL;
+  const known = LOADED_COSMETICS.get(key);
+  if (known) return known;
+  const loading = loadWithPicture(key, url);
+  LOADED_COSMETICS.set(key, loading);
+  return loading;
 }
 
 /** Die Farbe des Trägers für den Shader: linear, `w` = 1, wenn es eine gibt. */
@@ -507,12 +527,14 @@ export function createCosmetic(
   const uDepthBias = { value: mode === "depth" ? DEPTH_BIAS : 0 };
   const wave = waveUniforms(look.wave);
   const shared = { uDepthBias, ...wave };
+  const picture = pictureOf(model);
   const outline = createOutline(model, ink, look.outline ?? COSMETIC_OUTLINE, shared);
   outline.renderOrder = order.outline;
   const fill = new Mesh(
     model,
     new ShaderMaterial({
-      uniforms: { ...shared, uTint: { value: tintUniform(look.tint) } },
+      uniforms: { ...shared, ...picture.uniforms, uTint: { value: tintUniform(look.tint) } },
+      defines: picture.defines,
       vertexShader,
       fragmentShader,
       ...(glass ? GLASS_BLENDING : {}),

@@ -375,10 +375,10 @@ describe("loadModelParts", () => {
       "aTint",
       "aGlass",
       "aNeon",
+      "uv",
     ]) {
       expect(hat.getAttribute(name).count).toBe(6);
     }
-    expect(hat.getAttribute("uv")).toBeUndefined();
     expect(parts.get("beard")!.getAttribute("position").count).toBe(3);
   });
 

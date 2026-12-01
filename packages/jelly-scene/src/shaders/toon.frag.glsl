@@ -4,6 +4,7 @@
 // vGlass lässt von vorn durchscheinen, was dahinter liegt (Mischen in cosmetic.ts).
 // vNeon lässt ein Teil selbst leuchten: ohne Schatten, auch im Dunkel einer Szene.
 // Mit SCENE_LIGHT kommt das Licht einer Szene dazu (Block <scene-light>).
+// Mit PICTURE multipliziert das gemalte Bild des Cosmetics die Farbe jedes Teils (cosmeticPictures.ts).
 
 varying vec3 vColor;
 varying vec3 vGlow;
@@ -14,6 +15,10 @@ varying float vNeon;
 varying vec3 vNormal;
 varying vec3 vPosition;
 varying vec3 vViewPosition;
+#ifdef PICTURE
+uniform sampler2D uPicture;
+varying vec2 vUv;
+#endif
 #ifdef SCENE_LIGHT
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
@@ -74,12 +79,12 @@ float fluffNoise(vec3 p) {
 
 // Plüsch: Büschel heben und senken die Farbe, dazu feine Körnung wie Fell, die verblasst, sobald sie
 // feiner als ein Pixel würde. Wo sich der Plüsch abwendet, leuchtet er hell und flaumig.
-vec3 plush(vec3 color, float facing) {
+vec3 plush(vec3 color, vec3 base, float facing) {
   float clumps = fluffNoise(vPosition * 9.0 + 17.0);
   float grain = fluffNoise(vPosition * 34.0) - 0.5;
   float sharp = clamp(1.6 - length(fwidth(vPosition)) * 34.0, 0.0, 1.0);
   vec3 fur = color * (0.88 + 0.24 * clumps) * (1.0 + grain * 0.3 * sharp);
-  return fur + mix(vColor, vec3(1.0), 0.6) * pow(1.0 - facing, 1.6) * 0.5;
+  return fur + mix(base, vec3(1.0), 0.6) * pow(1.0 - facing, 1.6) * 0.5;
 }
 
 void main() {
@@ -89,7 +94,15 @@ void main() {
   float rim = pow(1.0 - facing, 2.5);
   // Jedes Teil leuchtet von seiner eigenen Unterkante aus und wird nach oben dunkler.
   float lowerGlow = (1.0 - smoothstep(vGlowRange.x, vGlowRange.y, vPosition.y)) * vGlowRange.z;
-  vec3 color = mix(vColor, vGlow, lowerGlow * 0.85);
+  // Die Grundfarbe des Teils, mit Bild mal dessen Farbe: Mittelgrau (linear 0,5) lässt sie, wie sie
+  // ist. Neon bleibt ohne Bild, es soll überall gleich hell leuchten.
+  vec3 base = vColor;
+  vec3 glow = vGlow;
+#ifdef PICTURE
+  base *= mix(texture2D(uPicture, vUv).rgb * 2.0, vec3(1.0), vNeon);
+  glow = mix(base, vec3(1.0), 0.45);
+#endif
+  vec3 color = mix(base, glow, lowerGlow * 0.85);
   color *= 0.62 + 0.38 * facing;
 #ifdef SCENE_LIGHT
   vec3 worldNormal = normalize(vWorldNormal);
@@ -106,10 +119,10 @@ void main() {
   float cap = exp(-pow((n.x + 0.05) / 0.42, 2.0) - pow((n.y - 0.7) / 0.2, 2.0)) * smoothstep(0.0, 0.35, n.z);
   color = mix(color, vec3(0.9, 0.97, 1.0), smoothstep(0.3, 0.8, cap) * 0.6 * gloss);
   color += vec3(0.65, 0.9, 1.0) * sideLight * 0.6 * gloss;
-  color += vGlow * underLight * 0.55 * gloss;
-  color = mix(color, vColor * 0.22, rim * 0.8 * gloss);
-  color += vGlow * pow(1.0 - facing, 5.0) * 0.28;
-  color = mix(color, plush(color, facing), vFluff);
+  color += glow * underLight * 0.55 * gloss;
+  color = mix(color, base * 0.22, rim * 0.8 * gloss);
+  color += glow * pow(1.0 - facing, 5.0) * 0.28;
+  color = mix(color, plush(color, base, facing), vFluff);
 #ifdef SCENE_LIGHT
   color += sceneRim(worldNormal, normalize(cameraPosition - vWorldPos));
 #endif
@@ -121,6 +134,6 @@ void main() {
   // blickt, glüht es heller, je heller seine Farbe ist, an seinem runden Rand bleibt die satte Farbe.
   // Es umgeht auch das Tonemapping, das satte helle Farben zu Pastell bleicht.
   float hot = pow(facing, 4.0);
-  vec3 neon = vColor * (1.0 + 0.3 * hot) + dot(vColor, vec3(0.2126, 0.7152, 0.0722)) * 0.25 * hot;
+  vec3 neon = base * (1.0 + 0.3 * hot) + dot(base, vec3(0.2126, 0.7152, 0.0722)) * 0.25 * hot;
   gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(neon, 1.0)).rgb, vNeon);
 }
