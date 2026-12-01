@@ -1,8 +1,12 @@
-// Screen of the arcade cabinet, fragment shader, after roomPixels.glsl: its attract mode. Stars fall
-// behind the title JELLY in the glow colors, three jellies cross the screen as a conga line, and
-// PRESS START blinks at the bottom. With reduced motion the picture stands still.
+// Screen of the arcade cabinet, fragment shader, after roomPixels.glsl and roomArcadeGame.glsl. While
+// nobody plays it shows its attract mode: stars fall behind the title JELLY in the glow colors, three
+// jellies cross the screen as a conga line, PRESS START blinks at the bottom and the best score
+// stands at the top. While the resident stands at the controls (uPlayer, livingRoomReactions.ts) a
+// player waits instead: one jelly hops in the middle above a blinking START. Once a game runs
+// (uGame), the screen belongs to it. With reduced motion the attract mode stands still.
 
-const vec2 GRID = vec2(40.0, 30.0);
+uniform float uPlayer;
+
 // The letters of the title, 3 by 5 pixels each, a row from the top per number, a bit per pixel
 // with the leftmost highest: J, E, L, L, Y.
 const int TITLE[25] = int[25](1, 1, 1, 5, 2, 7, 4, 6, 4, 7, 4, 4, 4, 4, 7, 4, 4, 4, 4, 7, 5, 5, 2, 2, 2);
@@ -41,17 +45,30 @@ vec3 paintStart(vec3 color, vec2 cell, float time) {
   return isWord && cell.y == 4.0 ? mix(color, vec3(0.95), blink) : color;
 }
 
-void main() {
-  vec2 grid = vUv * GRID;
-  vec2 cell = floor(grid);
-  float time = mix(5.4, uTime, uLively);
+// The jelly of the waiting player, hopping on the spot in the middle of the lane.
+vec3 paintPlayer(vec3 color, vec2 cell, float time) {
+  float hop = floor(abs(sin(time * 4.0)) * 3.0 * uLively);
+  float jelly = findJelly(cell - vec2(16.0, LANE + hop));
+  return jelly > 0.0 ? (jelly > 1.5 ? uBase * 0.3 : mix(uColors[1], vec3(1.0), 0.25)) : color;
+}
+
+// The cabinet while no game runs: its attract mode, or a player waiting at its controls.
+vec3 paintWaiting(vec2 cell, float time) {
   float fall = floor(time * 5.0);
   float star = step(0.975, hash(vec2(cell.x, cell.y + fall)));
   vec3 color = mix(uBase * 0.3, vec3(0.75), star);
   float letter;
   if (findTitle(cell, letter) > 0.0) color = pickGlow(letter + floor(time * 1.5));
-  color = paintConga(color, cell, time);
-  color = paintStart(color, cell, time);
+  if (uPlayer > 0.5) color = paintStartWord(paintPlayer(color, cell, time), cell, time);
+  else color = paintStart(paintConga(color, cell, time), cell, time);
+  return paintBest(color, cell);
+}
+
+void main() {
+  vec2 grid = vUv * GRID;
+  vec2 cell = floor(grid);
+  float time = mix(5.4, uTime, uLively);
+  vec3 color = uGame.x > 0.5 ? paintGame(cell) : paintWaiting(cell, time);
   gl_FragColor = vec4(showPixels(color, grid), 1.0);
   #include <colorspace_fragment>
 }

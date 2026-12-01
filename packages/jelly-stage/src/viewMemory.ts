@@ -31,6 +31,7 @@ import { createNewsDirector, type NewsDirector } from "./newsDirector.ts";
 import { createNewsSet, type NewsSet } from "./newsSet.ts";
 import { createNewsTitle, type NewsTitle } from "./newsTitle.ts";
 import { NOTHING_HOVERED, type Hovered, type StageMarks } from "./overlay.ts";
+import { createHomeMarker, type HomeMarker } from "./homeMarker.ts";
 import { createRoomMarks, type RoomMarks } from "./roomMarks.ts";
 import { createStageScene } from "./scene.ts";
 
@@ -117,6 +118,8 @@ export interface StageMemory {
   lens: LensPass;
   cast: JellyCast;
   roomMarks: RoomMarks;
+  /** At home the glowing ring where the resident will be: under the pointer, or its target. */
+  homeMarker: HomeMarker;
   marks: StageMarks;
   camera: ViewCamera;
   pointer: ScreenPoint | null;
@@ -140,6 +143,8 @@ export function createMemory(options: StageViewOptions): StageMemory {
   const lens = createLensPass(options.lensStrength ?? LENS_RANGE.usual);
   stage.scene.add(cast.root);
   const roomMarks = createRoomMarks(stage.scene);
+  const homeMarker = createHomeMarker();
+  stage.scene.add(homeMarker.mesh);
   const readInsets = () => options.insets ?? NO_INSETS;
   return {
     options,
@@ -163,6 +168,7 @@ export function createMemory(options: StageViewOptions): StageMemory {
     lens,
     cast,
     roomMarks,
+    homeMarker,
     marks: { ownId: null, targetId: null },
     camera: createViewCamera({
       stage,

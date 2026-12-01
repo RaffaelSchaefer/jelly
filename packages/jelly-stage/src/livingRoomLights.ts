@@ -73,6 +73,8 @@ export interface RoomLightUniforms {
   uLedCenter: { value: Vector3 };
   uLedHalf: { value: Vector2 };
   uGlowColors: { value: Color[] };
+  /** 0 while the floor lamp burns, 1 when it is off: the room gets darker and cooler. */
+  uNight: { value: number };
 }
 
 /** What the shaders of the room are compiled with besides the uniforms. */
@@ -221,6 +223,7 @@ export function findRoomLighting(model: Object3D, twinkling: Mesh[]): RoomLighti
     uLedCenter: { value: leds.getCenter(new Vector3()) },
     uLedHalf: { value: new Vector2(ledSize.x / 2, ledSize.y / 2) },
     uGlowColors: { value: GLOW_COLORS.map((color) => new Color(color)) },
+    uNight: { value: 0 },
   };
   return { uniforms, defines: { bulbs: bulbs.uBulbs.value.length, hasLeds: !leds.isEmpty() } };
 }

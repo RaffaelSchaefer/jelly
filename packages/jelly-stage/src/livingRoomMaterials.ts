@@ -20,12 +20,16 @@ import {
 
 import type { GlowMotion, RoomScreen } from "./livingRoomLayout.ts";
 import type { RoomLighting } from "./livingRoomLights.ts";
+import type { RoomUse } from "./livingRoomReactions.ts";
 
+import { ARCADE_DEFINES } from "./livingRoomArcade.ts";
 import { LIVING_ROOM } from "./livingRoomLayout.ts";
 import { GLOW_COLORS, VENUE_TIME } from "./props.ts";
 import arcadeFragmentShader from "./shaders/roomArcade.frag.glsl?raw";
+import arcadeGameShader from "./shaders/roomArcadeGame.glsl?raw";
 import glowFragmentShader from "./shaders/roomGlow.frag.glsl?raw";
 import monitorFragmentShader from "./shaders/roomMonitor.frag.glsl?raw";
+import skyFragmentShader from "./shaders/roomSky.frag.glsl?raw";
 import pixelsShader from "./shaders/roomPixels.glsl?raw";
 import lightShader from "./shaders/roomLight.glsl?raw";
 import surfaceFragmentShader from "./shaders/roomSurface.frag.glsl?raw";
@@ -41,7 +45,9 @@ export interface Lively {
 const SCREEN_SHADERS: Record<RoomScreen, string> = {
   tv: tvFragmentShader,
   monitor: monitorFragmentShader,
-  arcade: arcadeFragmentShader,
+  // The game comes first: the screen of the cabinet shows it while one runs.
+  arcade: `${arcadeGameShader}\n${arcadeFragmentShader}`,
+  sky: skyFragmentShader,
 };
 
 const MOTION_DEFINES: Record<GlowMotion, string> = {
@@ -137,13 +143,17 @@ export function createRoomGlow(source: MeshStandardMaterial): MeshBasicMaterial 
   return new MeshBasicMaterial({ color: source.color.clone(), toneMapped: false });
 }
 
-/** Creates the material of self-lit parts that move: they twinkle, breathe or let colors flow. */
-export function createRoomMotion(motion: GlowMotion, lively: Lively): ShaderMaterial {
+/**
+ * Creates the material of self-lit parts that move: they twinkle, breathe or let colors flow. The
+ * shade of the lamp breathes only while the lamp burns (`use.uLamp`).
+ */
+export function createRoomMotion(motion: GlowMotion, lively: Lively, use: RoomUse): ShaderMaterial {
   return new ShaderMaterial({
     defines: { [MOTION_DEFINES[motion]]: "" },
     uniforms: {
       uTime: VENUE_TIME,
       uLively: lively,
+      uLamp: use.uLamp,
       uColors: { value: listGlowColors() },
     },
     vertexShader,
@@ -152,14 +162,20 @@ export function createRoomMotion(motion: GlowMotion, lively: Lively): ShaderMate
   });
 }
 
-/** Creates the material of a screen that plays its own pixel art over the color of its material. */
+/**
+ * Creates the material of a screen that plays its own pixel art over the color of its material. It
+ * answers the resident through `use` (`livingRoomReactions.ts`), the arcade with its game.
+ */
 export function createRoomScreen(
   screen: RoomScreen,
   source: MeshStandardMaterial,
   lively: Lively,
+  use: RoomUse,
 ): ShaderMaterial {
   return new ShaderMaterial({
+    defines: screen === "arcade" ? ARCADE_DEFINES : {},
     uniforms: {
+      ...use,
       uTime: VENUE_TIME,
       uLively: lively,
       uBase: { value: source.color.clone() },

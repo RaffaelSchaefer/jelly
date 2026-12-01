@@ -164,9 +164,20 @@ test("the newest emote replaces its predecessor and expires after three seconds"
     ...createEffects(makeEvent("emote", { key: "love" }), catalog, 0),
     ...createEffects(makeEvent("emote", { key: "wave" }), catalog, 1000),
   ];
-  assert.deepEqual(findEmote(effects, 1, 1500), { key: "wave", elapsed: 0.5 });
+  assert.deepEqual(findEmote(effects, 1, 1500), { key: "wave", elapsed: 0.5, seconds: 3 });
   assert.equal(findEmote(effects, 2, 1500), undefined);
   assert.equal(findEmote(effects, 1, 4000), undefined);
   assert.equal(findEmote(effects, 1, -1), undefined);
   assert.deepEqual(findMotionPose(effects, 1, 1500), { lift: 0, turn: 0, tilt: 0 });
+});
+
+test("an emote lasts as long as its effect, as a nap of the resident at home", () => {
+  const nap = {
+    playerId: 1,
+    startedAt: 0,
+    endsAt: 14_000,
+    kind: "emote" as const,
+    key: "sleep" as const,
+  };
+  assert.deepEqual(findEmote([nap], 1, 9000), { key: "sleep", elapsed: 9, seconds: 14 });
 });

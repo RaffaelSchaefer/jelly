@@ -156,6 +156,8 @@ export interface JellyFrame {
   stacks: StageStack[];
   /** Everybody who dances in a conga line right now, by player ID. */
   dancers: ReadonlyMap<number, CongaDancer>;
+  /** How jellies sit that no tower holds, by player ID: the resident on its seat at home. */
+  perches?: ReadonlyMap<number, PerchPose>;
   /** Server time of this frame in milliseconds, as `ends_at` of a stack counts. */
   serverTime: number;
   /** Seconds since the last frame and since the page opened. */
@@ -437,7 +439,8 @@ function locateSpot(shown: StageJelly): JellySpot {
 /** Moves every jelly for one frame and returns where they are, from back to front. */
 export function updateJellies(cast: JellyCast, frame: JellyFrame): JellySpot[] {
   const { time, serverTime, seconds, reducedMotion } = frame;
-  beginStacking(cast.stacking, frame.stacks, { time, serverTime, seconds, reducedMotion });
+  const clock = { time, serverTime, seconds, reducedMotion };
+  beginStacking(cast.stacking, frame.stacks, clock, frame.perches);
   const shownJellies = [...cast.jellies.values()];
   for (const shown of shownJellies) {
     updateJelly(cast, shown, frame);

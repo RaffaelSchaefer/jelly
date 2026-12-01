@@ -1,7 +1,12 @@
 // TV of the living room, fragment shader, after roomPixels.glsl: a little jump-and-run in pixels. A
 // jelly hops over blocks that scroll past on a meadow, picks up the coins above them and counts
-// them at the top, under a night sky with stars and hills that drift slower. With reduced motion the
-// picture stops in the middle of a jump.
+// them at the top, under a night sky with stars and hills that drift slower. That is the game, while
+// the resident watches from the couch or a beanbag (uPlay, livingRoomReactions.ts). Otherwise the TV
+// waits on its title: the world stands, the jelly waits in the middle under a blinking play sign. In
+// between it switches with a burst of snow. With reduced motion the game stops mid-jump and the sign
+// stays lit.
+
+uniform float uPlay;
 
 const vec2 GRID = vec2(64.0, 36.0);
 // Rows of meadow, pixels from block to block, and pixels the world scrolls per second.
@@ -15,6 +20,9 @@ const float JUMP_HEIGHT = 9.0;
 const float BLOCK = 3.0;
 const float BLOCK_HEIGHT = 4.0;
 const float COIN_HEIGHT = 13.0;
+// On the title the world stands with no block near the jelly, which waits here.
+const float IDLE_SCROLL = 10.0;
+const float IDLE_JELLY = 28.0;
 
 // How far the world has scrolled. Standing still it waits with a block right under the jelly.
 float findScroll() {
@@ -64,15 +72,38 @@ vec3 paintScore(vec3 color, vec2 cell, float scroll) {
   return isSlot && slot / 2.0 < coins ? mix(uColors[2], vec3(1.0), 0.5) : color;
 }
 
-void main() {
-  vec2 grid = vUv * GRID;
-  vec2 cell = floor(grid);
+vec3 paintJelly(vec3 color, vec2 cell) {
+  float jelly = findJelly(cell);
+  return jelly > 0.0 ? (jelly > 1.5 ? uBase * 0.3 : mix(uColors[1], vec3(1.0), 0.3)) : color;
+}
+
+// The game: the world scrolls, the jelly hops over the blocks and counts its coins.
+vec3 paintGame(vec2 cell) {
   float scroll = findScroll();
   vec3 color = cell.y < GROUND ? paintMeadow(cell, scroll) : paintSky(cell, scroll);
   color = paintBlocks(color, cell, scroll);
   color = paintScore(color, cell, scroll);
-  float jelly = findJelly(cell - vec2(PLAYER, GROUND + findLift(scroll)));
-  if (jelly > 0.0) color = jelly > 1.5 ? uBase * 0.3 : mix(uColors[1], vec3(1.0), 0.3);
+  return paintJelly(color, cell - vec2(PLAYER, GROUND + findLift(scroll)));
+}
+
+// The title: the world waits, a little dimmer, and a play sign blinks over the jelly.
+vec3 paintTitle(vec2 cell) {
+  vec3 color = cell.y < GROUND ? paintMeadow(cell, IDLE_SCROLL) : paintSky(cell, IDLE_SCROLL);
+  color = paintJelly(color, cell - vec2(IDLE_JELLY, GROUND));
+  vec2 sign = cell - vec2(IDLE_JELLY + 1.0, GROUND + 11.0);
+  bool isSign = sign.x >= 0.0 && sign.x < 6.0 && abs(sign.y - 3.0) <= 3.0 - sign.x * 0.5;
+  float blink = mix(1.0, step(0.45, fract(uTime * 0.7)), uLively);
+  if (isSign) color = mix(color, mix(uColors[2], vec3(1.0), 0.5), blink);
+  return color * 0.82;
+}
+
+void main() {
+  vec2 grid = vUv * GRID;
+  vec2 cell = floor(grid);
+  vec3 color = uPlay > 0.5 ? paintGame(cell) : paintTitle(cell);
+  // Switching, the picture breaks up in snow for a moment.
+  float snow = 1.0 - abs(2.0 * uPlay - 1.0);
+  color = mix(color, vec3(hash(cell + floor(uTime * 24.0))), smoothstep(0.2, 0.8, snow));
   gl_FragColor = vec4(showPixels(color, grid), 1.0);
   #include <colorspace_fragment>
 }

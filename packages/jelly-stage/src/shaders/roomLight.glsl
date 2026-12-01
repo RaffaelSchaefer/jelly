@@ -9,9 +9,12 @@
 //
 // Defines from livingRoomMaterials.ts: LIGHT_COUNT, HALF_WIDTH, HALF_DEPTH, and SURFACE_WALL or
 // SURFACE_FLOOR for walls and floor. uLively is 0 with reduced motion: then the light stays still.
+// uNight is 1 while the floor lamp is off: the sky light gets darker and cooler, the screens, the
+// fairy lights and the moon carry the room (livingRoomReactions.ts).
 
 uniform float uTime;
 uniform float uLively;
+uniform float uNight;
 uniform vec4 uLights[LIGHT_COUNT];
 uniform vec3 uLightColors[LIGHT_COUNT];
 
@@ -31,6 +34,8 @@ const float CREASE_DARK = 0.78;
 const float CREASE_REACH = 1.2;
 // Light reaches a little around the edge of what it shines on.
 const float WRAP = 0.35;
+// With the lamp off, the sky light keeps this much of itself, in a cooler color.
+const vec3 NIGHT = vec3(0.3, 0.33, 0.52);
 // The lamp breathes as its shade does in roomGlow.frag.glsl, the TV flickers with its picture.
 const float BREATH_RATE = 0.12;
 const float BREATH_DEPTH = 0.12;
@@ -52,7 +57,7 @@ vec3 findSky(vec3 p, vec3 n) {
   float back = 1.0 - smoothstep(-HALF_DEPTH, -HALF_DEPTH + 3.5, p.z);
   float high = smoothstep(1.5, 6.5, p.y);
   float mood = mix(BACK_MOOD, 1.0, front) * (1.0 - CORNER_DARK * side * back) * (1.0 - HIGH_DARK * high);
-  return mix(GROUND, SKY, n.y * 0.5 + 0.5) * mood;
+  return mix(GROUND, SKY, n.y * 0.5 + 0.5) * mood * mix(vec3(1.0), NIGHT, uNight);
 }
 
 #ifndef SURFACE_THING

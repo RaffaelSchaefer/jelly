@@ -17,6 +17,11 @@ import type { FloorPoint, ScenePoint } from "./world.ts";
 import { findCongaLines, gatherCongas, NO_CONGA } from "./congaLines.ts";
 import { updateEffects, type StageEffect } from "./effects.ts";
 import { fitCanvas } from "./frameLoop.ts";
+import { stepHomeArcade } from "./homeArcade.ts";
+import { hoverPlace } from "./homeInput.ts";
+import { chooseMark, type MarkScene } from "./homeMark.ts";
+import { updateHomeMarker, type HomeMarkerFrame } from "./homeMarker.ts";
+import { stepResident } from "./homeResident.ts";
 import { stepHome } from "./homeStage.ts";
 import { readShown } from "./homeView.ts";
 import { NO_INSETS } from "./insets.ts";
@@ -68,19 +73,21 @@ function moveJellies(memory: StageMemory, step: JellyStep): JellySpot[] {
     dancers: step.congas.dancers,
     serverTime,
     viewer: findViewer(memory.stage.camera),
-    gaze: step.gaze,
+    gaze: step.gaze ?? shown.gaze ?? null,
     camera: memory.stage.camera.position,
     effects: memory.effects,
     visitors: findSnackRunners(shown.moves),
     platforms: shown.platforms,
     winnerId: findWinner(shown.gathering, serverTime),
     presenterId: findPresenter(shown.gathering, serverTime),
+    perches: shown.perches,
     seconds,
     time,
     now,
     reducedMotion: memory.reducedMotion,
   });
-  stepHome(memory.home, memory.hall, { time, reducedMotion: memory.reducedMotion });
+  const { scene } = memory.home.resident;
+  stepHome(memory.home, memory.hall, { time, reducedMotion: memory.reducedMotion, scene });
   if (!memory.reducedMotion && !memory.home.home) {
     updateVenue(time);
   }
@@ -172,10 +179,49 @@ function readCongas(
   return gatherCongas(findCongaLines(shown.players, serverTime), positions);
 }
 
+/**
+ * Moves the resident at home one frame on: the game of the arcade, its seat, its gesture with its
+ * bubble, where it looks and what the room shows. The hall has none.
+ */
+function stepResidentFrame(memory: StageMemory, seconds: number, now: number): void {
+  const { home, camera, reducedMotion } = memory;
+  const playerId = home.players[0]?.id;
+  if (!home.home || playerId === undefined) return;
+  const cue = stepHomeArcade(home, { camera, playerId, seconds, now, reducedMotion });
+  const frame = { time: performance.now() / 1000, seconds, reducedMotion, cue };
+  stepResident(home.resident, playerId, now, frame);
+  memory.effects = home.resident.effects;
+}
+
+/** What decides the marker at home and what moves it, reused every frame. */
+const MARK_SCENE: MarkScene = { hovered: null, wished: null, place: null, isPlaying: false };
+const MARKER_FRAME: HomeMarkerFrame = { place: null, color: "", seconds: 0, reducedMotion: false };
+
+/**
+ * Puts the marker at home where the resident will be: the place under the pointer of the last
+ * frame, or the target the page sent it to. None while a game of the arcade has the picture.
+ */
+function markPlace(memory: StageMemory, seconds: number): void {
+  const { home, homeMarker, reducedMotion } = memory;
+  const { moment, turn } = home.resident;
+  const isWish = turn?.key.startsWith("wish:") ?? false;
+  MARK_SCENE.hovered = home.hovered;
+  MARK_SCENE.wished = isWish ? moment.heading : null;
+  MARK_SCENE.place = moment.place;
+  MARK_SCENE.isPlaying = home.arcade.isOn || memory.camera.readScreen() !== null;
+  MARKER_FRAME.place = home.home ? chooseMark(MARK_SCENE) : null;
+  MARKER_FRAME.color = home.players[0]?.color ?? "";
+  MARKER_FRAME.seconds = seconds;
+  MARKER_FRAME.reducedMotion = reducedMotion;
+  updateHomeMarker(homeMarker, MARKER_FRAME);
+}
+
 /** Moves everything in the room one frame on and returns where the jellies stand. */
 function stepRoom(memory: StageMemory, seconds: number, now: number): JellySpot[] {
   const shown = readShown(memory, now);
   memory.effects = updateEffects(memory.effects, directNews(memory, shown, now), now);
+  stepResidentFrame(memory, seconds, now);
+  markPlace(memory, seconds);
   const serverTime = now + memory.clockOffset;
   const positions = findPositions(shown.players, shown.moves, serverTime, shown.room);
   const congas = readCongas(shown, positions, serverTime);
@@ -211,10 +257,15 @@ export function paintFrame(
       ? bendToLens(projectToScreen(stage.camera, point, size), size, memory.lens.strength)
       : null;
   const isFilming = memory.camera.isFilming();
-  memory.anchors = measureAnchors(spots, toScreen, isFilming ? size : null);
+  // Over the screen of the arcade no name or bubble hangs in front of the game.
+  const isOnScreen = memory.camera.readScreen() !== null;
+  memory.anchors = isOnScreen ? [] : measureAnchors(spots, toScreen, isFilming ? size : null);
   const insets = memory.options.insets ?? NO_INSETS;
   const textBounds = isFilming ? findTextBounds(size, insets) : null;
-  Object.assign(memory, paintOverlay(context, { ...memory, size, insets, now, textBounds }));
+  hoverPlace(memory);
+  const isOverPlace = memory.home.hovered !== null;
+  const frame = { ...memory, size, insets, now, textBounds, isOverPlace };
+  Object.assign(memory, paintOverlay(context, frame));
   // Last: the opening title of the news covers the room, its texts and the look.
   paintNewsTitle(memory.newsTitle, context, { ...memory, size, insets, now });
   memory.options.onFrame?.();

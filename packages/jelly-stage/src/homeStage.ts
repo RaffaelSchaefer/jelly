@@ -10,22 +10,31 @@
 
 import type { Object3D, Scene } from "three";
 
+import type { ArcadeInput, ArcadeMachine } from "./arcadeGame.ts";
 import type { CameraRoom } from "./cameraControls.ts";
 import type { Hall } from "./hall.ts";
 import type { LivingRoom, LivingRoomFrame } from "./livingRoom.ts";
 import type { StagePlayer } from "./types.ts";
 
+import type { HomePlaceKey } from "./livingRoomPlaces.ts";
+
 import { findHomeBounds, HOME_CLOSEST, HOME_ROOM, type StageHome } from "./home.ts";
+import { createHomeArcade, type HomeArcade } from "./homeArcade.ts";
+import { createResident, type Resident } from "./homeResident.ts";
 
 /**
- * The parts of `@jelly/stage/living-room` the view uses. The page loads the module, see
- * `StageViewOptions.livingRoom`, and the view never imports it, so a bundle without that loader
- * holds nothing of the room.
+ * The parts of `@jelly/stage/living-room` the view uses: the room and the game of its arcade
+ * cabinet (`arcadeGame.ts`). The page loads the module, see `StageViewOptions.livingRoom`, and the
+ * view never imports it, so a bundle without that loader holds nothing of the room or the game.
  */
 export interface LivingRoomModule {
   loadLivingRoom: (options?: { optimized?: boolean }) => Promise<LivingRoom>;
   updateLivingRoom: (room: LivingRoom, frame: LivingRoomFrame) => void;
   disposeLivingRoom: (room: LivingRoom) => void;
+  createArcade: (high?: number, seed?: number) => ArcadeMachine;
+  stepArcade: (machine: ArcadeMachine, input: ArcadeInput, seconds: number) => ArcadeMachine;
+  leaveArcade: (machine: ArcadeMachine) => void;
+  raiseArcadeHigh: (machine: ArcadeMachine, high: number) => void;
 }
 
 /** What the view keeps of the home. */
@@ -42,6 +51,12 @@ export interface HomeStage {
   module: LivingRoomModule | null;
   /** Counts every build and every goodbye, so a room that arrives too late is freed at once. */
   visit: number;
+  /** What the resident does, wished by the page or by itself. */
+  resident: Resident;
+  /** The place under the pointer in the last frame, null for none. */
+  hovered: HomePlaceKey | null;
+  /** The game of the arcade cabinet. */
+  arcade: HomeArcade;
 }
 
 /** What the home changes in the scene besides the room. */
@@ -53,7 +68,17 @@ export interface HomeScene {
 
 /** An empty home, while the view shows the LAN. */
 export function createHomeStage(): HomeStage {
-  return { home: null, players: [], room: null, optimized: false, module: null, visit: 0 };
+  return {
+    home: null,
+    players: [],
+    room: null,
+    optimized: false,
+    module: null,
+    visit: 0,
+    resident: createResident(),
+    hovered: null,
+    arcade: createHomeArcade(),
+  };
 }
 
 /** Returns the room the camera shows: the living room at home, otherwise the hall. */

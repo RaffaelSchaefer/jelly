@@ -27,6 +27,11 @@ export const LIVING_ROOM = {
   scale: 1.3,
   /** Nothing but the floor and the rug lies in this circle on the floor: the jellies stand there. */
   free: { x: 0, z: 0.78, radius: 3.9 },
+  /**
+   * The side walls stand as high as the back wall from the back to `slope` behind the middle
+   * (z = -slope), then fall to `front` at the open front. The floor is a slab down to `bottom`.
+   */
+  shell: { front: 1.82, slope: 1.95, bottom: -0.52 },
 } as const;
 
 /** Flat things in the free circle rise at most this high over the floor, so jellies stand on them. */
@@ -52,8 +57,8 @@ export type RoomPicture = (typeof TILING_PICTURES)[number] | (typeof UNIQUE_PICT
 /** Every picture the room can show. A picture without its file is simply not there. */
 export const ROOM_PICTURES: readonly RoomPicture[] = [...TILING_PICTURES, ...UNIQUE_PICTURES];
 
-/** The screens that play something of their own. */
-export type RoomScreen = "tv" | "monitor" | "arcade";
+/** The screens that play something of their own, the night sky behind the window among them. */
+export type RoomScreen = "tv" | "monitor" | "arcade" | "sky";
 
 /** How a self-lit part moves. Parts without one glow steadily in their color. */
 export type GlowMotion = "twinkle" | "breathe" | "flow";
@@ -85,6 +90,7 @@ const SCREENS: Record<string, RoomScreen> = {
   screen_tv: "tv",
   screen_monitor: "monitor",
   screen_arcade: "arcade",
+  sky: "sky",
 };
 
 /** Returns the key of a material name, the name itself when it lacks the prefix. */

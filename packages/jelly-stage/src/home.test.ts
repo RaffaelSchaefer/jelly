@@ -6,14 +6,11 @@ import {
   findHomeSpot,
   findWanderSpot,
   HOME_ROOM,
+  keepOnRug,
   listHomeFramePoints,
-  listHomeWalks,
-  planHomeWalk,
   toHomePlayer,
 } from "./home.ts";
 import { LIVING_ROOM } from "./livingRoomLayout.ts";
-import { findPositions } from "./moves.ts";
-import { findArrival, findMovePosition } from "./walking.ts";
 import { measureDistance, toFloorPoint, toRoomRect } from "./world.ts";
 
 const RESIDENT = {
@@ -22,8 +19,6 @@ const RESIDENT = {
   color: "mint",
   equipped: { head: { key: "beanie", color: "#4cc9f0" } },
 };
-const HOME = { resident: RESIDENT };
-const STRETCH_MS = 14_000;
 /** A jelly is 1.7 wide, so its middle keeps this far inside the rim of the rug. */
 const HALF_JELLY = 0.85;
 
@@ -59,36 +54,12 @@ test("the resident wanders on the rug and never leaves it", () => {
   assert.notDeepEqual(findWanderSpot(1, 3), findWanderSpot(2, 3), "and from jelly to jelly");
 });
 
-test("a walk goes on where the last one ended, ends in its stretch and is the same on every call", () => {
-  const time = 1_795_000_000_000;
-  const walk = planHomeWalk(RESIDENT.id, time);
-  assert.deepEqual(planHomeWalk(RESIDENT.id, time + 1), walk);
-  assert.ok(walk.start_at <= time && time < walk.start_at + STRETCH_MS);
-  assert.ok(findArrival(walk) < walk.start_at + STRETCH_MS, "it stands still before the next");
-  const earlier = planHomeWalk(RESIDENT.id, walk.start_at - 1);
-  const ended = findMovePosition(earlier, walk.start_at, HOME_ROOM);
-  const starts = findMovePosition(walk, walk.start_at, HOME_ROOM);
-  isNear(ended.x, starts.x, 1e-9);
-  isNear(ended.z, starts.z, 1e-9);
-  assert.equal(walk.kind, "wander");
-  assert.equal(walk.player_id, RESIDENT.id);
-});
-
-test("the stage plays the walk at home like any walk, inside the free circle", () => {
-  const player = toHomePlayer(RESIDENT);
-  const start = 1_795_000_000_000;
-  for (let time = start; time < start + 5 * STRETCH_MS; time += 700) {
-    const moves = new Map(listHomeWalks(HOME, time, false).map((walk) => [walk.player_id, walk]));
-    const spot = findPositions([player], moves, time, HOME_ROOM).get(player.id)!;
-    assert.ok(measureDistance(spot, findHomeSpot()) <= LIVING_ROOM.free.radius - HALF_JELLY);
-  }
-});
-
-test("with reduced motion or without a resident nobody walks", () => {
-  assert.deepEqual(listHomeWalks(HOME, 0, true), []);
-  assert.deepEqual(listHomeWalks({ resident: null }, 0, false), []);
-  assert.deepEqual(listHomeWalks(null, 0, false), []);
-  assert.equal(listHomeWalks(HOME, 0, false).length, 1);
+test("a spot clicked beside the rug is kept on it, one on it stays", () => {
+  const reach = LIVING_ROOM.free.radius - 1.3;
+  const kept = keepOnRug({ x: 9, z: 0.78 });
+  isNear(kept.x, reach);
+  isNear(kept.z, 0.78);
+  assert.deepEqual(keepOnRug({ x: 1, z: 1 }), { x: 1, z: 1 });
 });
 
 test("the camera keeps the top of the back wall and the front of the floor on screen", () => {

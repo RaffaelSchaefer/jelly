@@ -22,7 +22,9 @@
 import { Group, Mesh, type BufferGeometry, type Material, type Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
+import type { ArcadeMachine } from "./arcadeGame.ts";
 import type { RoomPicture } from "./livingRoomLayout.ts";
+import type { HomePlaceKey } from "./livingRoomPlaces.ts";
 
 import roomModel from "./livingRoom.glb?url&inline";
 import { createRoomContact } from "./livingRoomContact.ts";
@@ -48,10 +50,18 @@ import {
   type RoomBatch,
 } from "./livingRoomMerge.ts";
 import { loadRoomPictures, samplePictures } from "./livingRoomPictures.ts";
+import {
+  createRoomReactions,
+  updateRoomReactions,
+  type RoomReactions,
+  type RoomUse,
+} from "./livingRoomReactions.ts";
 import { splitLongEdges } from "./livingRoomSplit.ts";
 import { FLAT_ORDER, PROP_ORDER, VENUE_TIME } from "./props.ts";
 
 export { FLAT_TOP, LIVING_ROOM } from "./livingRoomLayout.ts";
+// The game of the arcade loads with the room, so the map carries nothing of it before.
+export { createArcade, leaveArcade, raiseArcadeHigh, stepArcade } from "./arcadeGame.ts";
 
 /** The floor draws first, like the floor of the hall. */
 const FLOOR_ORDER = 0;
@@ -84,6 +94,10 @@ export interface LivingRoom {
   lively: Lively;
   /** The pictures of the room, freed with it. */
   textures: Texture[];
+  /** The light of the room, which its answers change. */
+  lighting: RoomLighting;
+  /** How the room answers its resident: lamp, screens and sky. */
+  reactions: RoomReactions;
 }
 
 /** What {@link updateLivingRoom} needs for a frame. */
@@ -91,6 +105,21 @@ export interface LivingRoomFrame {
   /** Seconds since the page opened, the clock of the venue. */
   time: number;
   reducedMotion: boolean;
+  /** What the room shows of the jellies in it. Without it the lamp burns and nobody uses a thing. */
+  scene?: LivingRoomScene;
+}
+
+/**
+ * What the room shows of the jellies in it: the room answers where they are with its screens and
+ * its light, and the arcade cabinet shows its game.
+ */
+export interface LivingRoomScene {
+  /** Whether the floor lamp burns. Off, the screens, the fairy lights and the moon carry the room. */
+  lampOn: boolean;
+  /** The place a jelly is at right now, null for none: the TV plays, the monitors get busy. */
+  place: HomePlaceKey | null;
+  /** The cabinet with its game (`arcadeGame.ts`). Without it the cabinet only waits. */
+  arcade?: ArcadeMachine | null;
 }
 
 /** Reads a data URL. `GLTFLoader.load` would fetch it, which the CSP of the app refuses. */
@@ -133,6 +162,7 @@ interface RoomParts {
   pictures: ReadonlyMap<RoomPicture, Texture>;
   lively: Lively;
   lighting: RoomLighting;
+  use: RoomUse;
   optimized: boolean;
 }
 
@@ -176,16 +206,16 @@ function buildSurface(batch: RoomBatch, parts: RoomParts): Mesh {
 /** Builds the mesh of a batch in its look. */
 function buildBatch(batch: RoomBatch, parts: RoomParts): Mesh {
   const { look, source } = batch;
-  const { lively } = parts;
+  const { lively, use } = parts;
   if (look.kind === "screen" && hasUv(batch)) {
     return placeBatch(
       batch,
-      createRoomScreen(look.screen, source, lively),
+      createRoomScreen(look.screen, source, lively, use),
       mergeBatch(batch, SHADED),
     );
   }
   if (look.kind === "glow" && look.motion) {
-    return placeBatch(batch, createRoomMotion(look.motion, lively), mergeBatch(batch, MOVING));
+    return placeBatch(batch, createRoomMotion(look.motion, lively, use), mergeBatch(batch, MOVING));
   }
   if (look.kind !== "matte")
     return placeBatch(batch, createRoomGlow(source), mergeBatch(batch, PLAIN));
@@ -225,9 +255,10 @@ export async function loadLivingRoom(options: LivingRoomOptions = {}): Promise<L
   const pictures = await loadRoomPictures(wanted);
   const lively: Lively = { value: 1 };
   const lighting = findRoomLighting(model, findTwinkling(batches));
+  const reactions = createRoomReactions(lighting);
   const root = new Group();
   root.name = "living-room";
-  const parts = { pictures, lively, lighting, optimized };
+  const parts = { pictures, lively, lighting, use: reactions.use, optimized };
   for (const batch of batches) root.add(buildBatch(batch, parts));
   // Outlines and contact shadows cost draw calls, so the optimized mode does without them.
   if (!optimized) {
@@ -236,16 +267,18 @@ export async function loadLivingRoom(options: LivingRoomOptions = {}): Promise<L
     if (contact) root.add(contact);
   }
   freeModel(model);
-  return { root, lively, textures: [...pictures.values()] };
+  return { root, lively, textures: [...pictures.values()], lighting, reactions };
 }
 
 /**
  * Moves the room one frame on: the clock of the venue, unless motion is reduced. Then the room
- * stands still and evenly lit, as the venue stops with its clock.
+ * stands still and evenly lit, as the venue stops with its clock. The lamp and the screens answer
+ * what the frame's scene says.
  */
 export function updateLivingRoom(room: LivingRoom, frame: LivingRoomFrame): void {
   setLively(room.lively, frame.reducedMotion);
   if (!frame.reducedMotion) VENUE_TIME.value = frame.time;
+  updateRoomReactions(room.reactions, room.lighting, frame);
 }
 
 /** Frees the geometries, materials and pictures of a room. Take it out of its scene first. */

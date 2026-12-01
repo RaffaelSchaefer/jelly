@@ -6,6 +6,8 @@
 
 uniform float uTime;
 uniform float uLively;
+// 1 while the floor lamp burns: its shade glows. Off, it keeps a little of its color.
+uniform float uLamp;
 uniform vec3 uColors[3];
 varying vec3 vWorld;
 varying vec3 vColor;
@@ -15,9 +17,11 @@ varying float vSeed;
 // stays with reduced motion.
 const float BLINK_RATE = 0.35;
 const float STILL_LIGHT = 0.8;
-// Breaths per second of the lamp, and how far it swells and ebbs around its color.
+// Breaths per second of the lamp, how far it swells and ebbs around its color, and how much of it
+// stays when it is off.
 const float BREATH_RATE = 0.12;
 const float BREATH_DEPTH = 0.12;
+const float SHADE_OFF = 0.32;
 // Jelly units for one round through the three colors, and rounds per second.
 const float WAVE_LENGTH = 6.0;
 const float FLOW_SPEED = 0.15;
@@ -31,8 +35,8 @@ vec3 shine() {
 }
 #elif defined(BREATHE)
 vec3 shine() {
-  float breath = sin(6.2831853 * uTime * BREATH_RATE) * BREATH_DEPTH * uLively;
-  return vColor * (1.0 + breath);
+  float breath = sin(6.2831853 * uTime * BREATH_RATE) * BREATH_DEPTH * uLively * uLamp;
+  return vColor * (1.0 + breath) * mix(SHADE_OFF, 1.0, uLamp);
 }
 #else
 // The color follows the place along the strip, so neighbouring strips show one wave.

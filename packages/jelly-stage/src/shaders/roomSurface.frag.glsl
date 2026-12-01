@@ -12,6 +12,8 @@
 // ROOM_OPTIMIZED, which leaves only the picture and the light of the vertices.
 
 uniform vec3 uColor;
+// At night the fairy lights and the LED frame glow this much more on the walls.
+const float NIGHT_GLOW = 0.9;
 #ifdef USE_PICTURE
 uniform sampler2D uPicture;
 varying vec2 vUv;
@@ -157,10 +159,10 @@ void main() {
   light += uMoonColor * moon;
 #endif
 #ifdef WALL_BULBS
-  light += shineBulbs(vRoom);
+  light += shineBulbs(vRoom) * (1.0 + NIGHT_GLOW * uNight);
 #endif
 #ifdef WALL_LEDS
-  light += shineLeds(vRoom);
+  light += shineLeds(vRoom) * (1.0 + NIGHT_GLOW * uNight);
 #endif
   vec3 color = albedo * light;
 #ifdef MOON

@@ -9,9 +9,13 @@
 
 import { MathUtils, type PerspectiveCamera } from "three";
 
+import type { ArcadeMachine } from "./arcadeGame.ts";
+import type { NewsGaze } from "./newsShots.ts";
+import type { PerchPose } from "./stacking.ts";
 import type { StagePlayer } from "./types.ts";
 import type { FloorPoint, ScenePoint } from "./world.ts";
 
+import { planScreenShot } from "./arcadeShot.ts";
 import { startFrameLoop } from "./frameLoop.ts";
 import { NO_INSETS } from "./insets.ts";
 import { createJellyCast, syncJellies, updateJellies, type JellyCast } from "./jellies.ts";
@@ -19,13 +23,22 @@ import { LENS_RANGE } from "./lens.ts";
 import { applyLens, createLensPass, type LensPass } from "./lensPass.ts";
 import { LIVING_ROOM, loadLivingRoom, updateLivingRoom, type LivingRoom } from "./livingRoom.ts";
 import { isInk } from "./livingRoomInk.ts";
+import { ROOM_PLACES, type HomePlaceKey } from "./livingRoomPlaces.ts";
+import {
+  createPreviewArcade,
+  stepPreviewArcade,
+  type PreviewArcade,
+} from "./livingRoomPreviewArcade.ts";
+import { applyNewsPose } from "./newsCameraRig.ts";
 import { createStageScene, findViewer, resizeStageScene, type StageScene } from "./scene.ts";
+import { STANDING } from "./stacking.ts";
 import { calculateCameraDistance, FULL_CIRCLE } from "./world.ts";
 
 /**
  * Where the camera of the page stands: `top` is the camera of the map with its lens, fitted to the
  * room as the view fits the hall, `whole` looks as steeply with the same field of view, without the
- * lens and far enough back that the back wall shows up to its top. The others are close ups.
+ * lens and far enough back that the back wall shows up to its top. `screen` is the shot of the map
+ * onto the screen of the arcade while a game plays (`arcadeShot.ts`). The others are close ups.
  */
 export type PreviewView =
   | "top"
@@ -37,7 +50,10 @@ export type PreviewView =
   | "corner"
   | "window"
   | "arcade"
-  | "shelf";
+  | "shelf"
+  | "beanbags"
+  | "place"
+  | "screen";
 
 /** What the page asks for. */
 export interface LivingRoomPreviewOptions {
@@ -53,6 +69,12 @@ export interface LivingRoomPreviewOptions {
   outlines?: boolean;
   /** Measures once how long a frame takes the GPU, see {@link PreviewStats.frameMs}. */
   bench?: boolean;
+  /** Puts the first jelly at this place of the home, sitting or standing as it does there. */
+  place?: HomePlaceKey;
+  /** False switches the floor lamp off. */
+  lampOn?: boolean;
+  /** Shows the game of the arcade cabinet in this state, see `livingRoomPreviewArcade.ts`. */
+  arcade?: PreviewArcade;
   /** After every frame, with what it cost. */
   onFrame?: (stats: PreviewStats) => void;
 }
@@ -84,7 +106,7 @@ const WHOLE_TARGET = { x: 0, y: 1.6, z: -0.4 };
 /** `whole` leaves as much air around the room as the map. */
 const WHOLE_MARGIN = 1.04;
 
-const CLOSE_VIEWS: Record<Exclude<PreviewView, MapView>, CloseView> = {
+const CLOSE_VIEWS: Record<Exclude<PreviewView, MapView | "place" | "screen">, CloseView> = {
   low: { at: { x: 0, y: 2.2, z: 15 }, look: { x: 0, y: 2.4, z: -3 }, fov: 50 },
   tv: { at: { x: 0, y: 3.7, z: -2.6 }, look: { x: 0, y: 3.8, z: -7.6 }, fov: 55 },
   desk: { at: { x: -5.2, y: 4, z: -5 }, look: { x: -9.6, y: 2.8, z: -1.2 }, fov: 55 },
@@ -93,7 +115,31 @@ const CLOSE_VIEWS: Record<Exclude<PreviewView, MapView>, CloseView> = {
   window: { at: { x: 1.5, y: 4.5, z: 2.5 }, look: { x: 9.2, y: 2.2, z: -2.2 }, fov: 60 },
   arcade: { at: { x: 3.4, y: 3.4, z: -1.2 }, look: { x: 8.4, y: 2.2, z: -6 }, fov: 55 },
   shelf: { at: { x: -4.6, y: 4.6, z: -3.2 }, look: { x: -8, y: 3.6, z: -7.4 }, fov: 55 },
+  beanbags: { at: { x: -1.2, y: 3.6, z: 11.5 }, look: { x: -5.6, y: 0.9, z: 5.2 }, fov: 50 },
 };
+/** `place` looks at the seated jelly from this far in front of it and this high, at its middle. */
+const PLACE_VIEW = { distance: 5.5, height: 2.4, middle: 1.1, fov: 50 };
+
+/**
+ * Returns the camera of `place`: in front of the jelly at its place, on the side it came from, or
+ * at a place on the floor from the middle of the room.
+ */
+function findPlaceView(place: HomePlaceKey | undefined): CloseView {
+  const { spot, approach } = ROOM_PLACES[place ?? "couch"];
+  const isSeat = Math.hypot(approach.x - spot.x, approach.z - spot.z) > 0.1;
+  const from = isSeat ? approach : LIVING_ROOM.free;
+  const dx = from.x - spot.x;
+  const dz = from.z - spot.z;
+  const length = Math.hypot(dx, dz) || 1;
+  const { distance, height, middle, fov } = PLACE_VIEW;
+  const at = {
+    x: spot.x + (dx / length) * distance,
+    y: spot.y + height,
+    z: spot.z + (dz / length) * distance,
+  };
+  return { at, look: { x: spot.x, y: spot.y + middle, z: spot.z }, fov };
+}
+
 /** One jelly stands in the middle of the free circle, the others on a ring around it. */
 export const MOST_JELLIES = 9;
 const RING_RADIUS = 2.4;
@@ -167,12 +213,30 @@ function aimWhole(camera: PerspectiveCamera): void {
   aimClose(camera, { at, look: WHOLE_TARGET, fov: camera.fov });
 }
 
+/** The first jelly at its place: how it sits there and where it looks. */
+interface Seated {
+  perches: Map<number, PerchPose>;
+  gaze: NewsGaze | null;
+}
+
+/** Seats the first jelly at a place, as the resident sits there at home, or nobody without one. */
+function seatJelly(positions: Map<number, FloorPoint>, place: HomePlaceKey | undefined): Seated {
+  if (!place || !positions.has(1)) return { perches: new Map(), gaze: null };
+  const { spot, squash, lean, look } = ROOM_PLACES[place];
+  positions.set(1, { x: spot.x, z: spot.z });
+  const pose = { ...STANDING, rise: spot.y, stretch: 1 - squash, flip: -lean, shadow: 0 };
+  return { perches: new Map([[1, pose]]), gaze: { lookers: new Map([[1, look]]), crowd: null } };
+}
+
 /** What a frame draws. */
 interface PreviewParts {
   stage: StageScene;
   cast: JellyCast;
   room: LivingRoom;
   positions: Map<number, FloorPoint>;
+  seated: Seated;
+  /** The cabinet with its game, null without one. */
+  arcade: ArcadeMachine | null;
   lens: LensPass;
   /** Milliseconds the room took to build. */
   loadMs: number;
@@ -187,7 +251,8 @@ function paintFrame(parts: PreviewParts, options: LivingRoomPreviewOptions, seco
   updateJellies(parts.cast, {
     positions: parts.positions,
     viewer: findViewer(stage.camera),
-    gaze: null,
+    gaze: parts.seated.gaze,
+    perches: parts.seated.perches,
     camera: stage.camera.position,
     effects: [],
     visitors: new Set(),
@@ -203,7 +268,10 @@ function paintFrame(parts: PreviewParts, options: LivingRoomPreviewOptions, seco
     now,
     reducedMotion,
   });
-  updateLivingRoom(parts.room, { time, reducedMotion });
+  const { arcade } = parts;
+  if (arcade && options.arcade) stepPreviewArcade(arcade, options.arcade, seconds);
+  const scene = { lampOn: options.lampOn !== false, place: options.place ?? null, arcade };
+  updateLivingRoom(parts.room, { time, reducedMotion, scene });
   stage.renderer.info.reset();
   stage.renderer.render(stage.scene, stage.camera);
   applyLens(parts.lens, stage.renderer);
@@ -242,11 +310,13 @@ async function buildParts(options: LivingRoomPreviewOptions): Promise<PreviewPar
   const count = Math.max(0, Math.min(MOST_JELLIES, Math.round(options.jellies)));
   const players = listPlayers(count);
   const positions = new Map(players.map((player, index) => [player.id, placeJelly(index, count)]));
+  const seated = seatJelly(positions, options.place);
   syncJellies(cast, players, positions);
   stage.scene.add(room.root, cast.root);
   // The camera of the map looks through its lens, the close ups do not.
   const lens = createLensPass(options.view === "top" ? LENS_RANGE.usual : 0);
-  return { stage, cast, room, positions, lens, loadMs };
+  const arcade = options.arcade ? createPreviewArcade(options.arcade) : null;
+  return { stage, cast, room, positions, seated, arcade, lens, loadMs };
 }
 
 /**
@@ -276,6 +346,10 @@ export async function startLivingRoomPreview(options: LivingRoomPreviewOptions):
       };
       resizeStageScene(stage, fit, size);
       if (options.view === "whole") aimWhole(stage.camera);
+      else if (options.view === "screen") {
+        const view = { aspect: stage.camera.aspect, top: 0, bottom: 1 };
+        applyNewsPose(stage.camera, planScreenShot(view));
+      } else if (options.view === "place") aimClose(stage.camera, findPlaceView(options.place));
       else if (options.view !== "top") aimClose(stage.camera, CLOSE_VIEWS[options.view]);
     },
     onFrame: (seconds) => {

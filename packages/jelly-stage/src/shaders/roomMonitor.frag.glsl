@@ -1,15 +1,20 @@
 // Monitors of the gaming desk, fragment shader, after roomPixels.glsl: lines appear one after the
 // other at the bottom, are typed out and push the older ones up, under a title bar. By its seed a
-// monitor shows code with a blinking cursor or a chat with bubbles left and right. With reduced
-// motion the lines stand still.
+// monitor shows code with a blinking cursor or a chat with bubbles left and right. They type by their
+// own clock, uTypeTime, which runs faster while the resident sits at the desk, and then they shine
+// brighter (uBusy, livingRoomReactions.ts). With reduced motion the lines stand still.
+
+uniform float uTypeTime;
+uniform float uBusy;
 
 // Lines and characters on the screen, the share of the height the title bar takes, lines per second.
 const float LINES = 11.0;
 const float COLUMNS = 46.0;
 const float BAR = 0.09;
 const float RATE = 0.55;
-// How long a new line slides in, as a share of its turn.
+// How long a new line slides in, as a share of its turn, and how much brighter busy monitors shine.
 const float SLIDE = 0.2;
+const float BUSY_GLOW = 0.3;
 
 // 1 on the glyph of a character: a short bar with air around it, so a row reads as text.
 float findGlyph(vec2 inCell) {
@@ -77,7 +82,7 @@ float findCursor(float line, vec2 place, float typed) {
 }
 
 void main() {
-  float turns = mix(3.6, uTime * RATE, uLively) + floor(vSeed * 50.0);
+  float turns = mix(3.6, uTypeTime * RATE, uLively) + floor(vSeed * 50.0);
   float typing = fract(turns);
   float offset = floor(turns) + smoothstep(0.0, SLIDE, typing);
   float fromTop = (1.0 - BAR - vUv.y) / (1.0 - BAR) * LINES;
@@ -93,6 +98,7 @@ void main() {
     color = isCode ? paintCode(color, line, place, typed) : paintChat(color, line, place, typed);
     if (isCode && line == newest) color = mix(color, vec3(0.9), findCursor(line, place, typed));
   }
+  color *= 1.0 + BUSY_GLOW * uBusy;
   gl_FragColor = vec4(showPixels(color, vUv * vec2(2.0 * COLUMNS, 70.0)), 1.0);
   #include <colorspace_fragment>
 }

@@ -8,14 +8,18 @@
 
 import type { Color } from "three";
 
+import type { NewsGaze } from "./newsShots.ts";
+import type { PerchPose } from "./stacking.ts";
 import type { StageGathering, StageMove, StagePlayer, StageStack } from "./types.ts";
 import type { StageMemory } from "./viewMemory.ts";
 import type { RoomSize } from "./world.ts";
 import type { Placement } from "./zones.ts";
 
 import { BACKGROUND_COLOR } from "./floor.ts";
-import { HOME_BACKGROUND, HOME_ROOM, listHomeWalks, toHomePlayer, type StageHome } from "./home.ts";
+import { HOME_BACKGROUND, HOME_ROOM, toHomePlayer, type StageHome } from "./home.ts";
+import { forgetArcade, setArcadeHigh } from "./homeArcade.ts";
 import { fitShownRoom } from "./homeFit.ts";
+import { forgetResident, planResident } from "./homeResident.ts";
 import { buildHomeRoom, freeHomeRoom, needsHomeRoom } from "./homeStage.ts";
 import { syncJellies } from "./jellies.ts";
 import { findPositions } from "./moves.ts";
@@ -34,7 +38,13 @@ export interface ShownStage {
   platforms: Placement[];
   /** The floor the stage percentages stretch over. */
   room: RoomSize;
+  /** At home: how the resident sits and where it looks, see `homeResident.ts`. */
+  perches?: ReadonlyMap<number, PerchPose>;
+  gaze?: NewsGaze;
 }
+
+/** No walks, for a home without a resident. */
+const NO_MOVES: ReadonlyMap<number, StageMove> = new Map();
 
 /** Returns what a frame at local time `now` shows. At home the clock of the screen counts. */
 export function readShown(memory: StageMemory, now: number): ShownStage {
@@ -49,14 +59,20 @@ export function readShown(memory: StageMemory, now: number): ShownStage {
       room: hall.size,
     };
   }
-  const walks = listHomeWalks(home.home, now, memory.reducedMotion);
+  const { resident } = home;
+  const playerId = home.players[0]?.id;
   return {
     players: home.players,
-    moves: new Map(walks.map((walk) => [walk.player_id, walk])),
+    moves:
+      playerId === undefined
+        ? NO_MOVES
+        : planResident(resident, playerId, now, memory.reducedMotion),
     stacks: [],
     gathering: null,
     platforms: [],
     room: HOME_ROOM,
+    perches: resident.perches,
+    gaze: resident.gaze,
   };
 }
 
@@ -107,23 +123,32 @@ function buildRoom(memory: StageMemory): void {
   });
 }
 
-/** Shows the home, or with null the LAN again. Again with the same home it only updates the resident. */
+/**
+ * Shows the home, or with null the LAN again: a game at the arcade ends with it. Again with the same
+ * home it only updates the resident and the best score of the arcade.
+ */
 export function setHome(memory: StageMemory, home: StageHome | null): void {
   const wasHome = memory.home.home !== null;
   memory.home.home = home;
   memory.home.players = home?.resident ? [toHomePlayer(home.resident)] : [];
   if (!home) {
     if (!wasHome) return;
+    forgetResident(memory.home.resident);
+    forgetArcade(memory.home);
+    memory.home.hovered = null;
+    memory.effects = [];
     freeHomeRoom(memory.home, { scene: memory.stage.scene, floor: memory.stage.floor });
     changeRoom(memory);
     return;
   }
   if (!wasHome) {
     forgetLan(memory);
+    forgetResident(memory.home.resident);
     changeRoom(memory);
   } else {
     // A new color builds the jelly anew, new clothes only dress it.
     castHome(memory);
   }
+  setArcadeHigh(memory.home, home.arcadeHigh ?? 0);
   if (needsHomeRoom(memory.home, wasHome)) buildRoom(memory);
 }

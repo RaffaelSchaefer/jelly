@@ -5,6 +5,7 @@ import type { Object3D, Scene } from "three";
 
 import type { LivingRoom } from "./livingRoom.ts";
 
+import { createArcade, leaveArcade, raiseArcadeHigh, stepArcade } from "./arcadeGame.ts";
 import { HOME_CLOSEST, HOME_ROOM } from "./home.ts";
 import {
   buildHomeRoom,
@@ -52,6 +53,10 @@ function fakeModule() {
       }),
     updateLivingRoom: () => {},
     disposeLivingRoom: (room) => disposed.push(room.root),
+    createArcade,
+    stepArcade,
+    leaveArcade,
+    raiseArcadeHigh,
   };
   let loads = 0;
   const load = () => {
