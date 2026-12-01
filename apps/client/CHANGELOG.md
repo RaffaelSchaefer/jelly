@@ -6,6 +6,14 @@ Zeilen. Je Version eine Überschrift `## X.Y.Z` wie in `tauri.conf.json`, darunt
 `Neu:`, `Besser:` oder `Weg:`, je höchstens etwa 40 Zeichen, damit sie in eine Zeile der Karte
 passen. Ohne Abschnitt für die Version bricht das Release ab.
 
+## 0.9.0
+
+- Neu: Wohnzimmer, wenn keine LAN läuft
+- Neu: Jelly setzt sich auf Couch und Stuhl
+- Neu: Spiel „Heimweg“ am Automaten
+- Neu: Stehlampe macht das Zimmer zur Nacht
+- Neu: Gemalte Texturen für Cosmetics
+
 ## 0.8.0
 
 - Neu: Polonaise mit Lichterkette und Tanz
