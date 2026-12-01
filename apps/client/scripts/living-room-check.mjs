@@ -9,14 +9,19 @@
  * Linse und so weit zurück, dass die ganze Rückwand zu sehen ist, sonst `low` auf Augenhöhe vor dem
  * Zimmer, `tv` auf Fernseher und Konsole, `desk` auf den Gaming-Tisch, `couch` auf Couch und
  * Automat, `corner` auf Pflanze, Pizza und Beistelltisch, `window` auf Fenster und Mondlicht über
- * der Couch, `arcade` auf Automat und Leuchtschrift, `shelf` auf Regal, Lampe und Bücher),
- * `jellies` (so viele Jellies im freien Kreis auf dem Teppich, sonst 5, höchstens 9) und `still`
- * für weniger Bewegung: Dann steht alles still. `optimized` zeigt den optimierten Modus der App
- * (ohne Outlines und Kontaktschatten, nur das Licht je Vertex), `outline=0` blendet nur die
- * Outlines aus. `bench` misst einmal, wie lange ein Bild die GPU braucht (`frameMs`, 60 Bilder
- * hintereinander). `csp` setzt vor dem Laden die CSP der App: Ein Bild über eine blob-URL scheitert
- * dann wie im gebauten Binary, und jede blob-URL meldet sich zusätzlich als Warnung in der
- * Konsole.
+ * der Couch, `arcade` auf Automat und Leuchtschrift, `shelf` auf Regal, Lampe und Bücher,
+ * `beanbags` auf die Sitzsäcke, `place` vor das Jelly an seinem Platz, `screen` wie die Karte beim
+ * Spielen auf den Bildschirm des Automaten), `place` (setzt das erste Jelly an einen Platz des
+ * Zuhauses, etwa `couch` oder `beanbag`, so wie es dort sitzt, und das Zimmer antwortet darauf),
+ * `lamp=off` (die Stehlampe aus), `arcade` (das Spiel „Heimweg“ auf dem Automaten: `best` wartet
+ * mit Bestwert, `play` spielt Runde um Runde von selbst, auch mit `still`, `lost` zeigt AUTSCH,
+ * `home` DAHEIM, `record` einen neuen Bestwert), `jellies` (so viele Jellies im freien Kreis auf
+ * dem Teppich, sonst 5, höchstens 9) und `still` für weniger Bewegung: Dann steht alles still.
+ * `optimized` zeigt den optimierten Modus der App (ohne Outlines und Kontaktschatten, nur das Licht
+ * je Vertex), `outline=0` blendet nur die Outlines aus. `bench` misst einmal, wie lange ein Bild
+ * die GPU braucht (`frameMs`, 60 Bilder hintereinander). `csp` setzt vor dem Laden die CSP der App:
+ * Ein Bild über eine blob-URL scheitert dann wie im gebauten Binary, und jede blob-URL meldet sich
+ * zusätzlich als Warnung in der Konsole.
  *
  * Für Aufnahmen per DevTools-Protokoll steht der Stand in `window.livingRoomCheck`: `ready` nach
  * dem ersten Bild mit Zimmer, dazu Draw-Calls und Dreiecke des letzten Bilds, Meshes des Zimmers,
@@ -28,7 +33,22 @@
 import { startLivingRoomPreview } from "@jelly/stage/living-room-preview";
 
 const PARAMS = new URLSearchParams(location.search);
-const VIEWS = ["top", "whole", "low", "tv", "desk", "couch", "corner", "window", "arcade", "shelf"];
+const VIEWS = [
+  "top",
+  "whole",
+  "low",
+  "tv",
+  "desk",
+  "couch",
+  "corner",
+  "window",
+  "arcade",
+  "shelf",
+  "beanbags",
+  "place",
+  "screen",
+];
+const ARCADES = ["best", "play", "lost", "home", "record"];
 const view = VIEWS.includes(PARAMS.get("view")) ? PARAMS.get("view") : "top";
 const jellies = Number(PARAMS.get("jellies") ?? 5);
 
@@ -62,6 +82,9 @@ startLivingRoomPreview({
   optimized: PARAMS.has("optimized"),
   outlines: PARAMS.get("outline") !== "0",
   bench: PARAMS.has("bench"),
+  place: PARAMS.get("place") ?? undefined,
+  lampOn: PARAMS.get("lamp") !== "off",
+  arcade: ARCADES.includes(PARAMS.get("arcade")) ? PARAMS.get("arcade") : undefined,
   onFrame: (stats) => Object.assign(state, stats, { ready: true }),
 }).catch((error) => {
   state.error = String(error);

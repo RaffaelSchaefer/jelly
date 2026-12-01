@@ -6,8 +6,8 @@
  * Abfragen und Hash: `map.html?optimized` zeigt den optimierten Modus, `?fps=60` oder `?fps=max`
  * eine andere Bildrate, `?ruhig` weniger Bewegung. `map.html#news` spielt die Jelly-News,
  * wiederholt mit Pause (`previewNews.ts`), auch zusammen wie `map.html?optimized&fps=60#news`.
- * `map.html#home` zeigt das Wohnzimmer ohne LAN, `map.html#lan-ende` den Wechsel dorthin und zurück
- * (`previewHome.ts`).
+ * `map.html#home` zeigt das Wohnzimmer ohne LAN, `map.html#home-spiel` das Spiel am Automaten,
+ * `map.html#lan-ende` den Wechsel dorthin und zurück (`previewHome.ts`).
  *
  * @module
  */

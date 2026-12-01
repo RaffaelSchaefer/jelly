@@ -3,23 +3,28 @@
  * eigene Jelly (`setHome` der Bühne). Ob eine LAN läuft, sagt Rust beim Lesen (`get_map_state` ohne
  * Bühne), die Seite sagt es der Bühne. Was eine LAN braucht, ist aus und auch per Taste nicht zu
  * erreichen: Ausflug, Dazustellen, Hervorheben, Stapel, Partner-Emotes, Suche und die Sendung.
- * Zoom, Ziehen und die Einstellungen bleiben, ein Klick aufs Jelly lässt es hüpfen.
+ * Zoom, Ziehen und die Einstellungen bleiben. Was man zu Hause mit dem Jelly tun kann, steht in
+ * `homeVisits.ts`.
  *
  * @module
  */
 
-import type { ScreenPoint } from "@jelly/stage";
-
 import type { PartnerFlow } from "./partner";
 
+import { desktop } from "../backend";
 import { knownPetColor } from "../pet";
-import { flyToJelly } from "./commands";
 import { applyMarks, type MapPage } from "./page";
 import { dropFlow } from "./partner";
+import { previewPlaceOf, previewStartsGame } from "./previewHome";
 
 /** Der Hinweis über der Leiste, wenn das Wohnzimmer erscheint. */
 export const TEXT_HOME_NOTE =
   "Gerade läuft keine LAN. Dein Jelly macht es sich zu Hause gemütlich.";
+/**
+ * Danach, was man im Wohnzimmer tun kann (`homeVisits.ts`): Wo der Zeiger einen Platz trifft,
+ * leuchtet ein Ring. Kurz, damit er in einem kleinen Fenster nicht über den Sitzsäcken liegt.
+ */
+export const TEXT_HOME_TIP = "Klick auf ein Möbelstück, und dein Jelly geht hin.";
 /**
  * So lange steht der Hinweis, danach sagt es die Leiste allein („Zu Hause“): Er läge sonst für
  * immer über dem vorderen Rand des Zimmers.
@@ -55,12 +60,19 @@ function forgetLan(page: MapPage, flow: PartnerFlow) {
   page.view?.watchNews(false);
 }
 
-/** Erklärt eine Weile, warum das Wohnzimmer statt der Halle dasteht. */
+/**
+ * Erklärt eine Weile, warum das Wohnzimmer statt der Halle dasteht, und danach, was man darin tun
+ * kann. Auch für Finger, über denen kein Ring leuchtet, bevor sie tippen.
+ */
 function greetHome(page: MapPage) {
   page.notice.setNote(TEXT_HOME_NOTE);
-  setTimeout(() => {
-    if (page.home) page.notice.setNote("");
-  }, NOTE_MS);
+  // Steht schon der Hinweis des Automaten da, geht er vor.
+  const show = (text: string, after: number) =>
+    setTimeout(() => {
+      if (page.home && !page.game.note) page.notice.setNote(text);
+    }, after);
+  show(TEXT_HOME_TIP, NOTE_MS);
+  show("", 2 * NOTE_MS);
 }
 
 /**
@@ -70,40 +82,39 @@ function greetHome(page: MapPage) {
 export function enterHome(page: MapPage, flow: PartnerFlow) {
   const { home, optimizedRendering } = page.source.readOwn();
   if (!home) return;
-  if (!page.home) {
+  const isEntering = !page.home;
+  if (isEntering) {
     forgetLan(page, flow);
     greetHome(page);
   }
   page.home = home;
-  page.view?.setHome({ resident: home, optimized: optimizedRendering });
+  // Der Bestwert des Automaten bleibt auf diesem Gerät (`arcadeScore.ts`).
+  page.view?.setHome({ resident: home, optimized: optimizedRendering, arcadeHigh: page.game.best });
+  // In der Browser-Vorschau führt `#home-couch` und Co. gleich zu einem Platz (`previewHome.ts`),
+  // `#home-spiel` an den Automaten und dort gleich ins Spiel.
+  const place = isEntering && !desktop ? previewPlaceOf(location.hash) : null;
+  if (place) page.view?.sendResident({ place });
+  if (isEntering && !desktop) page.game.startsByItself = previewStartsGame(location.hash);
   applyMarks(page);
   showLanTools(page, false);
   page.glass?.setLook(knownPetColor(home.color));
-  page.dock.showOwn({
-    color: home.color,
-    targetName: null,
-    isConga: false,
-    isOnTrip: false,
-    isHome: true,
-  });
+  // Die Leiste sagt es beim nächsten Bild neu, auch in einer neuen Farbe (`followHome`).
+  page.homeWhere = null;
   page.notice.setReadProblem("");
 }
 
-/** Die LAN läuft wieder: Die Halle kommt zurück, mit allem, was dazugehört. */
+/**
+ * Die LAN läuft wieder: Die Halle kommt zurück, mit allem, was dazugehört. Ein Spiel am Automaten
+ * endet mit dem Wohnzimmer, Kamera und Tasten gehören wieder der Karte.
+ */
 export function leaveHome(page: MapPage) {
   if (!page.home) return;
   page.home = null;
+  page.homeWhere = null;
+  if (page.game.note) page.notice.setNote("");
+  Object.assign(page.game, { note: "", tookPress: false, startsByItself: false });
+  document.documentElement.toggleAttribute("data-arcade", false);
+  clearTimeout(page.pendingTrip);
   page.view?.setHome(null);
   showLanTools(page, true);
-}
-
-/**
- * Ein Klick zu Hause: Der Hinweis am Rand fliegt zum Jelly, ein Klick aufs Jelly lässt es hüpfen.
- * Sonst geschieht nichts, kein Ausflug und kein Fenster.
- */
-export function clickHome(page: MapPage, point: ScreenPoint) {
-  const { id } = page.source.readOwn();
-  const hinted = page.view?.hintAt(point, page.reach) ?? null;
-  if (hinted !== null) flyToJelly(page, hinted);
-  else if (id !== null && page.view?.isOwnAt(point, page.reach)) page.view.bounce(id);
 }

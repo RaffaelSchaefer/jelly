@@ -12,7 +12,6 @@ import { knownPetColor, PET_COLORS } from "../pet";
 
 const TEXT_SEAT = "Am Platz";
 const TEXT_TRIP = "Auf Ausflug";
-const TEXT_AT_HOME = "Zu Hause";
 
 /** Wo das eigene Jelly gerade ist. */
 export interface OwnPlace {
@@ -22,8 +21,8 @@ export interface OwnPlace {
   /** Es steht dort in einer Polonaise (`conga.ts`). */
   isConga: boolean;
   isOnTrip: boolean;
-  /** Es läuft keine LAN, das Jelly ist im Wohnzimmer (`home.ts`). */
-  isHome: boolean;
+  /** Es läuft keine LAN: wo das Jelly im Wohnzimmer ist, etwa „Zu Hause“ (`homePlaces.ts`). */
+  home?: string;
 }
 
 /** Was die Knöpfe der Leiste auslösen. */
@@ -48,7 +47,7 @@ export function formatZoom(factor: number): string {
 
 /** Was der Zustand des eigenen Jellys sagt. */
 function describePlace(place: OwnPlace): string {
-  if (place.isHome) return TEXT_AT_HOME;
+  if (place.home) return place.home;
   if (place.targetName !== null)
     return `${place.isConga ? "Polonaise mit" : "Bei"} ${place.targetName}`;
   return place.isOnTrip ? TEXT_TRIP : TEXT_SEAT;
