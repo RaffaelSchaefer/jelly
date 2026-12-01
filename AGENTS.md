@@ -186,7 +186,9 @@ ausführen, dazu die Prüfungen von Client und Server, denn beide nutzen das Pak
   Leinwänden (`uOnAir` in `shaders/screen.frag.glsl`). Die Zeichen der Beiträge sind eigene Emojis, damit sie
   auf jedem Rechner gleich aussehen: WebP mit durchsichtigem Grund in `packages/jelly-stage/art/news/`, `pnpm pictures`
   schreibt daraus `newsPictureData.ts` (Daten-URLs, so braucht kein Bundler einen Loader, vom Formatieren
-  ausgenommen), `newsPictures.ts` zeichnet sie auf Karte und Leinwand. Bis eines geladen ist, steht das Emoji des
+  ausgenommen), `newsPictures.ts` zeichnet sie auf Karte und Leinwand. Dekodiert
+  werden sie wie das Testbild aus ihren Bytes (`pictureBytes.ts`), ohne Bild-Adresse: Die Seite der Server-Bühne
+  erlaubt Bildern nur `'self'`, ein `Image` mit `data:` bliebe dort leer. Bis eines geladen ist, steht das Emoji des
   Systems. Ansehen ohne Server:
   `/scripts/news-check.html` (Parameter im Kopf von `apps/client/scripts/news-check.mjs`), auf der Karte
   `/map.html#news`.

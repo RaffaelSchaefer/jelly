@@ -12,6 +12,7 @@ import type { NewsPicture } from "./newsLines.ts";
 import { setFont, WEIGHT } from "./newsBarPaint.ts";
 import { readScale } from "./newsBarTexture.ts";
 import { fitInside, findNewsPicture } from "./newsPictures.ts";
+import type { Picture } from "./pictureBytes.ts";
 
 /** Where a sign goes: the middle of its square and its side, in CSS pixels. */
 export interface SignSpot {
@@ -30,7 +31,7 @@ interface Pixels {
 const MOST_SIZES = 8;
 /** An emoji of the system may be this much wider than the square: some systems draw them wide. */
 const EMOJI_ROOM = 1.25;
-const shrunk = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>();
+const shrunk = new WeakMap<Picture, Map<string, HTMLCanvasElement>>();
 
 /** Draws a picture into a new canvas of another size, smoothed as well as the browser can. */
 function redraw(source: CanvasImageSource, to: Pixels): HTMLCanvasElement | null {
@@ -46,14 +47,14 @@ function redraw(source: CanvasImageSource, to: Pixels): HTMLCanvasElement | null
 }
 
 /** Returns a picture shrunk to a size in screen pixels, made in halves on first use and kept. */
-function shrinkPicture(picture: HTMLImageElement, to: Pixels): HTMLCanvasElement | null {
+function shrinkPicture(picture: Picture, to: Pixels): HTMLCanvasElement | null {
   if (typeof document === "undefined") return null;
   const key = `${to.width}x${to.height}`;
   let sizes = shrunk.get(picture);
   const known = sizes?.get(key);
   if (known) return known;
   let source: CanvasImageSource = picture;
-  let from: Pixels = { width: picture.naturalWidth, height: picture.naturalHeight };
+  let from: Pixels = { width: picture.width, height: picture.height };
   // Each halving averages four pixels into one, so no detail falls between the samples.
   while (from.width / 2 >= to.width && from.height / 2 >= to.height) {
     const half = { width: Math.round(from.width / 2), height: Math.round(from.height / 2) };
@@ -78,11 +79,11 @@ function shrinkPicture(picture: HTMLImageElement, to: Pixels): HTMLCanvasElement
  */
 export function drawSharpPicture(
   context: CanvasRenderingContext2D,
-  picture: HTMLImageElement,
+  picture: Picture,
   spot: SignSpot,
 ): void {
   const scale = readScale(context);
-  const natural = { width: picture.naturalWidth, height: picture.naturalHeight };
+  const natural = { width: picture.width, height: picture.height };
   const box = fitInside(natural, spot, spot.size);
   const to = { width: Math.round(box.width * scale), height: Math.round(box.height * scale) };
   const small = to.width > 0 && to.height > 0 ? shrinkPicture(picture, to) : null;

@@ -11,6 +11,7 @@ import { CanvasTexture, SRGBColorSpace } from "three";
 import type { BroadcastPicture } from "./newsSetPlan.ts";
 
 import { findNewsPicture } from "./newsPictures.ts";
+import type { Picture } from "./pictureBytes.ts";
 import { paintBroadcast } from "./newsScreensPaint.ts";
 import { findTestCard } from "./newsTestCard.ts";
 import { BROADCAST, SCREEN_ASPECT } from "./stageScreen.ts";
@@ -71,8 +72,8 @@ export function showTestCard(reducedMotion: boolean): void {
   BROADCAST.uLively.value = reducedMotion ? 0 : 1;
   const card = findTestCard();
   if (!card || BROADCAST.uTestCard.value === card) return;
-  const image = card.image as HTMLImageElement;
-  const aspect = image.naturalWidth / Math.max(1, image.naturalHeight);
+  const image = card.image as Picture;
+  const aspect = image.width / Math.max(1, image.height);
   // The screens are a little wider than the card: it fills their width and loses a sliver above and below.
   if (SCREEN_ASPECT > aspect) BROADCAST.uTestCardShare.value.set(1, aspect / SCREEN_ASPECT);
   else BROADCAST.uTestCardShare.value.set(SCREEN_ASPECT / aspect, 1);
