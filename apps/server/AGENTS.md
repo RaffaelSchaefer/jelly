@@ -146,6 +146,9 @@ SQL und TypeScript. Tests dürfen Erwartungswerte direkt nennen, weil sie dort b
   ein Neuladen oder eine kurze Animation aus.
 - Neue Einstiegsdateien müssen in die `go:generate`-Zeile von `internal/web/web.go`, neue Seiten
   zusätzlich in `listPagePatterns`.
+- Die Bühne zeigt bis zu ihrem ersten Bild einen Ladebalken nur aus HTML und CSS (`#loader`), denn ihr
+  Skript hat Megabytes. Die CSP lässt dort keine Inline-Skripte, keine `style`-Attribute, keine
+  Schriften und keine `data:`-Bilder zu.
 - Änderungen im Browser ansehen, mit `pnpm demo`. Tests finden keine Zeichenfehler. Änderungen am
   Paket zusätzlich in der Karte der App ansehen, sie läuft im WebView des Betriebssystems.
 

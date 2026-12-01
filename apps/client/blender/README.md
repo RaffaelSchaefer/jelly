@@ -33,7 +33,8 @@ registers the **Cosmetics** tab in the 3D view's side bar (N).
    rocks and sways while the pet moves: leave it room, `cosmeticLooks.test.ts` checks every pose.
 3. One material per mesh. Only the **Base Color** of the Principled BSDF is used: the app shades every
    cosmetic like the pet (jelly gloss, light lower edge, outline in the pet's ink colour).
-   Textures, roughness and transparency are ignored. A custom property `glow` (0–1) on the material
+   Roughness and transparency are ignored, and so are textures in the material: a cosmetic's picture is
+   painted afterwards (see "Paint a cosmetic" below). A custom property `glow` (0–1) on the material
    dampens the light lower edge: dark colours turn grey there otherwise (the wizard's hat uses 0.15).
    A custom property `fluff` (0–1) makes it plush: no jelly gloss, fur grain and a light, fuzzy rim
    (the long Schnörbi's fur uses 1). A custom property `tint` makes it take the colour the wearer picks
@@ -90,6 +91,43 @@ blender blender/cosmetics.blend --background --python blender/setup_cosmetics.py
 
 Then commit `packages/jelly-scene/src/cosmetics/<id>.glb` (and `cosmetics.blend`, so others can carry
 on).
+
+## Paint a cosmetic
+
+A cosmetic can carry one painted picture, 512 px, that multiplies the colour of each of its materials:
+mid grey (linear 0.5, `#bcbcbc`) keeps the colour, darker and lighter tones draw seams, weave, grain or
+markings into it. So a tinted material stays tinted, and from far away, where the picture blurs, the
+cosmetic looks as it did without one. Neon parts ignore it.
+
+1. Add the id to `TEXTURED` in `unwrap.py` and export. The export then gives the cosmetic UVs (flat
+   patches by direction, packed onto shelves, the same on every run: `unwrap.py`), stores normals and
+   UVs quantized so the file hardly grows, and writes `paint/<id>/<id>.glb` and `<id>.json` for
+   TextureCraft: every mesh a part `<material>__<object>`. A cosmetic outside `TEXTURED` is exported
+   without UVs. Change a shape and its picture must be painted again: rerun its paint script and look.
+2. Start a TextureCraft window with a control port
+   (`/Applications/TextureCraft.app/Contents/MacOS/TextureCraft --control 7901 --empty`; there is no CLI)
+   and write `paint/paint_<id>.py` with `paint/paintkit.py`: fills and tiles per part, soft baked
+   shade, lines and shapes through 3D points on the surface, never through fixed UV numbers.
+   `paint_mini_backpack.py` is the smallest example. The tiles (`paint/tiles/knit.png`, `fabric.png`,
+   `wood.png`) come from MaterialCraft: `MC_PORT=<port> python3 paint/tiles/run_mc.py knit fabric wood`.
+   Screenshots out of TextureCraft do not work while its window is covered; look at the result on the
+   model instead.
+3. `python3 paint/paint_<id>.py <port>` writes `packages/jelly-scene/art/cosmetics/<id>.webp` (at most
+   40 KB), then `pnpm pictures` in `packages/jelly-scene` writes `src/cosmeticPictureData.ts`: the
+   pictures lie in the bundle as data URLs and are decoded from their bytes. The app's CSP allows
+   neither `fetch` nor the blob URLs through which three.js loads pictures embedded in a GLB, the
+   server's stage page not even `data:` pictures. Never embed a picture in the GLB.
+4. Compare in the browser preview: `/scripts/cosmetic-check.html?wear=<id>&plain` shows it without its
+   picture, `&csp` applies the app's rules for pictures and requests.
+
+Before and after for every painted cosmetic: `apps/client/docs/cosmetic-pictures/`.
+
+The TextureCraft projects (`*.tcraft`) and the paint GLBs are kept out of Git: the scripts paint
+everything from scratch, the export writes the GLBs again.
+
+What reads well: knit, fabric and wood tiles, stitches, engraved lines, veins, stripes of fur, on
+light and mid-toned materials. A picture can only multiply: on very dark materials and under the
+gloss of polished metal little of it shows.
 
 ## A new cosmetic
 

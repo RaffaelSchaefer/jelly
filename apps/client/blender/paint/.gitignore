@@ -1,0 +1,7 @@
+# TextureCraft projects: large, and the scripts beside them paint them again.
+*.tcraft
+# Written by the export (setup_cosmetics.py) and the paint runs.
+*/*.glb
+*/*.json
+*/out/
+__pycache__/

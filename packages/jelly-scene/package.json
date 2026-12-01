@@ -15,6 +15,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "pictures": "node scripts/pictures.mjs",
     "check-types": "tsc --noEmit",
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt --write \"**/*.{ts,md}\""

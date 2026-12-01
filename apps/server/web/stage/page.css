@@ -31,3 +31,266 @@ body {
 #status[hidden] {
   display: none;
 }
+
+/* Shown from the first paint until the stage runs, because its script has megabytes. */
+#loader {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #16248a;
+  font-family:
+    ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Segoe UI Variable", "Segoe UI",
+    system-ui, sans-serif;
+  font-size: clamp(0.8rem, 2.6vmin, 2rem);
+  pointer-events: none;
+  /* Jelly and bar share the beat, the bar gives way when the jelly lands. */
+  --hop: 1s;
+}
+
+#loader[hidden] {
+  display: none;
+}
+
+#loader.is-leaving {
+  animation: loader-leave 0.45s ease-in both;
+}
+
+/* Its feet stand on the outline of the bar. */
+.loader-jelly {
+  position: relative;
+  z-index: 1;
+  height: 7em;
+  margin-bottom: -0.3em;
+  transform-origin: 50% 100%;
+  animation: loader-hop var(--hop) infinite;
+}
+
+.loader-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: loader-blink 3.4s infinite;
+}
+
+/* Outline, fill and gloss like the jelly. */
+.loader-bar {
+  position: relative;
+  box-sizing: border-box;
+  width: min(80vw, 22em);
+  height: 1.8em;
+  overflow: hidden;
+  border: 0.25em solid #16248a;
+  border-radius: 1em;
+  background: #d9e5f4;
+  transform-origin: 50% 100%;
+  animation: loader-give var(--hop) infinite;
+}
+
+.loader-bar::after {
+  content: "";
+  position: absolute;
+  top: 12%;
+  right: 6%;
+  left: 6%;
+  height: 34%;
+  border-radius: 1em;
+  background: linear-gradient(rgb(255 255 255 / 85%), rgb(255 255 255 / 0%));
+}
+
+.loader-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  border-radius: 1em;
+  background: linear-gradient(#2059ed, #3fe8db);
+  animation: loader-slosh 1.6s infinite alternate;
+}
+
+.loader-text {
+  margin: 1.2em 0 0;
+  font-size: 1.3em;
+  font-weight: 700;
+}
+
+.loader-drops span {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 0.34em;
+  height: 0.34em;
+  margin-left: 0.14em;
+  border: 0.07em solid #16248a;
+  border-radius: 50%;
+  background: linear-gradient(#2059ed, #3fe8db);
+  transform-origin: 50% 100%;
+  animation: loader-drop 1.2s ease-in-out infinite;
+}
+
+.loader-drops span:first-child {
+  margin-left: 0.3em;
+}
+
+.loader-drops span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.loader-drops span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.loader-hint {
+  margin: 0.6em 0 0;
+  color: #44508a;
+  animation: loader-appear 0.6s ease-out 4s both;
+}
+
+/* Squash and stretch. The landing at 76 % matches the give of the bar. */
+@keyframes loader-hop {
+  0% {
+    transform: translateY(0) scale(1, 1);
+    animation-timing-function: ease-out;
+  }
+  10% {
+    transform: translateY(0) scale(1.12, 0.88);
+    animation-timing-function: ease-in;
+  }
+  22% {
+    transform: translateY(-12%) scale(0.92, 1.1);
+    animation-timing-function: ease-out;
+  }
+  46% {
+    transform: translateY(-40%) scale(1.02, 0.98);
+    animation-timing-function: ease-in;
+  }
+  70% {
+    transform: translateY(-8%) scale(0.94, 1.08);
+    animation-timing-function: linear;
+  }
+  76% {
+    transform: translateY(4%) scale(1.18, 0.82);
+    animation-timing-function: ease-out;
+  }
+  86% {
+    transform: translateY(-1.5%) scale(0.95, 1.06);
+    animation-timing-function: ease-in-out;
+  }
+  94% {
+    transform: translateY(0.5%) scale(1.03, 0.97);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+}
+
+@keyframes loader-give {
+  0%,
+  74% {
+    transform: scale(1, 1);
+    animation-timing-function: linear;
+  }
+  76% {
+    transform: scale(1.03, 0.84);
+    animation-timing-function: ease-out;
+  }
+  86% {
+    transform: scale(0.99, 1.06);
+    animation-timing-function: ease-in-out;
+  }
+  94% {
+    transform: scale(1.01, 0.98);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+/* Slow and squashed at the walls, fast and stretched in the middle. */
+@keyframes loader-slosh {
+  0% {
+    transform: translateX(-10%) scaleX(0.75);
+    animation-timing-function: ease-in;
+  }
+  50% {
+    transform: translateX(75%) scaleX(1.25);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    transform: translateX(160%) scaleX(0.75);
+  }
+}
+
+@keyframes loader-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes loader-drop {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  20% {
+    transform: translateY(-0.45em) scale(0.9, 1.1);
+  }
+  40% {
+    transform: translateY(0) scale(1.2, 0.8);
+  }
+}
+
+@keyframes loader-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes loader-leave {
+  30% {
+    opacity: 1;
+    transform: scale(1.04, 0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.94, 1.04);
+  }
+}
+
+@keyframes loader-pulse {
+  from {
+    opacity: 0.4;
+  }
+}
+
+@keyframes loader-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-jelly,
+  .loader-bar,
+  .loader-drops span {
+    animation: none;
+  }
+
+  .loader-fill {
+    width: 100%;
+    animation: loader-pulse 1.6s ease-in-out infinite alternate;
+  }
+
+  #loader.is-leaving {
+    animation-name: loader-fade;
+  }
+}

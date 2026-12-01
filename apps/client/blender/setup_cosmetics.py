@@ -67,11 +67,16 @@ def cosmetic_collections():
     return list(root.children) if root else []
 
 
-def export(collections):
-    """Writes each collection's meshes as <name>.glb; returns the names it exported."""
+def export(collections, out=None):
+    """Writes each collection's meshes as <name>.glb; returns the names it exported. `out` is
+    another folder than the package's, for checks."""
     if not bpy.data.filepath:
         raise RuntimeError("Erst die .blend-Datei speichern, der Exportpfad ist relativ zu ihr.")
-    out = bpy.path.abspath(OUTPUT)
+    out = out or bpy.path.abspath(OUTPUT)
+    # unwrap.py lies beside the .blend. Imported here: as a text block this script has no folder.
+    sys.path.insert(0, bpy.path.abspath("//"))
+    import unwrap
+
     os.makedirs(out, exist_ok=True)
     if bpy.context.object and bpy.context.object.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
@@ -84,10 +89,14 @@ def export(collections):
         # saved with, and use_selection would export them into this cosmetic too.
         for obj in bpy.context.view_layer.objects:
             obj.select_set(False)
-        for obj in meshes:
+        # A cosmetic with a painted picture exports copies with UVs, the same ones TextureCraft gets.
+        copies = unwrap.prepare(collection, meshes) if collection.name in unwrap.TEXTURED else []
+        if copies:
+            unwrap.export_paint(collection.name, copies)
+        for obj in copies or meshes:
             obj.hide_set(False)
             obj.select_set(True)
-        bpy.context.view_layer.objects.active = meshes[0]
+        bpy.context.view_layer.objects.active = (copies or meshes)[0]
         bpy.ops.export_scene.gltf(
             filepath=os.path.join(out, f"{collection.name}.glb"),
             export_format="GLB",
@@ -99,6 +108,9 @@ def export(collections):
             export_cameras=False,
             export_lights=False,
         )
+        if copies:
+            unwrap.slim(os.path.join(out, f"{collection.name}.glb"))
+        unwrap.discard(copies)
         done.append(collection.name)
     return done
 
@@ -197,7 +209,11 @@ def register():
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     if "--export" in args:
-        print("Exportiert:", ", ".join(export(cosmetic_collections())) or "nichts")
+        # `--only <id>` exports one cosmetic, `--out <folder>` writes somewhere else.
+        only = args[args.index("--only") + 1] if "--only" in args else None
+        out = args[args.index("--out") + 1] if "--out" in args else None
+        chosen = [c for c in cosmetic_collections() if only in (None, c.name)]
+        print("Exportiert:", ", ".join(export(chosen, out)) or "nichts")
     else:
         build_scene(os.path.join(os.path.dirname(os.path.abspath(__file__)), "cosmetics.blend"))
         register()
