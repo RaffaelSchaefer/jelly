@@ -7,11 +7,11 @@
  * optimierten Körper, `bg` (Hintergrund als CSS-Farbe), `emote` (Schlüssel einer Geste, die
  * dauerhaft läuft), `motion` (volle Bewegung statt reduzierter, etwa fürs Pulsieren), `poke`
  * (Millisekunden bis zu einem Stupser, sonst 1500) und `window` (die Canvas des Pet-Fensters bei
- * dieser Größe in Prozent, sonst 100, statt eines Quadrats) und `plain` (ohne die gemalten Bilder der
- * Cosmetics, einfarbig je Material, für den Vergleich). `csp` setzt vor dem Laden der Bilder die Regeln der App für Bilder und Anfragen
- * (`img-src` wie in `tauri.conf.json`, als `connect-src` nur der Socket von Vite) und meldet jeden
- * Verstoß als Fehler in der Konsole: Die Vorschau hat sonst keine CSP. Für Nahaufnahmen ein großes Fenster wählen
- * und ausschneiden.
+ * dieser Größe in Prozent, sonst 100, statt eines Quadrats) und `plain` (ohne die gemalten Bilder
+ * der Cosmetics, einfarbig je Material, für den Vergleich). `csp` setzt vor dem Laden der Bilder
+ * die Regeln der App für Bilder und Anfragen (`img-src` wie in `tauri.conf.json`, als `connect-src`
+ * nur der Socket von Vite) und meldet jeden Verstoß als Fehler in der Konsole: Die Vorschau hat
+ * sonst keine CSP. Für Nahaufnahmen ein großes Fenster wählen und ausschneiden.
  *
  * @module
  */
