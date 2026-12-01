@@ -95,12 +95,14 @@ void main() {
   // Jedes Teil leuchtet von seiner eigenen Unterkante aus und wird nach oben dunkler.
   float lowerGlow = (1.0 - smoothstep(vGlowRange.x, vGlowRange.y, vPosition.y)) * vGlowRange.z;
   // Die Grundfarbe des Teils, mit Bild mal dessen Farbe: Mittelgrau (linear 0,5) lässt sie, wie sie
-  // ist. Neon bleibt ohne Bild, es soll überall gleich hell leuchten.
+  // ist. Das Leuchten nimmt das Bild genauso an, sonst verschwände die Zeichnung an der hellen
+  // Unterkante. Neon bleibt ohne Bild, es soll überall gleich hell leuchten.
   vec3 base = vColor;
   vec3 glow = vGlow;
 #ifdef PICTURE
-  base *= mix(texture2D(uPicture, vUv).rgb * 2.0, vec3(1.0), vNeon);
-  glow = mix(base, vec3(1.0), 0.45);
+  vec3 paint = mix(texture2D(uPicture, vUv).rgb * 2.0, vec3(1.0), vNeon);
+  base *= paint;
+  glow *= paint;
 #endif
   vec3 color = mix(base, glow, lowerGlow * 0.85);
   color *= 0.62 + 0.38 * facing;
