@@ -126,7 +126,7 @@ ausführen, dazu die Prüfungen von Client und Server, denn beide nutzen das Pak
   `emotes.ts` (Schlüssel, Dauer), `emoteAnimation.ts` (Gesten), `touch.ts` (Nasenstupser und Streicheln, nur die App gibt
   `touch` an), `partnerEmotes.ts` (Duett-Posen der
   Partner-Emotes, reine Rechnung), `jellyGeometry.ts` (Maße), `colors.ts` (Farben), `cosmetic.ts` (Cosmetics
-  laden und zeichnen, Modelle in `cosmetics/`).
+  laden und zeichnen, Modelle in `cosmetics/`), `cosmeticPictures.ts` (ihre gemalten Bilder, aus `art/cosmetics/`).
 - `packages/jelly-stage/src/`: die Bühne als reines Three.js. `view.ts` startet sie auf einer Canvas,
   `source.ts` beschreibt ihre Daten, `labels.ts` und `picking.ts` zeichnen Namen und finden das Jelly
   unter dem Zeiger, `floorPicking.ts` den Punkt auf dem Boden, `pointer.ts` markiert das Ziel eines
@@ -360,6 +360,18 @@ ausführen, dazu die Prüfungen von Client und Server, denn beide nutzen das Pak
   auf der Bühne aus `jellies.ts`, bei reduzierter Bewegung nicht. Das Wedeln rechnet `waved` in `toon.vert.glsl` und `outline.vert.glsl`,
   in beiden Zeichen für Zeichen gleich. Ein neues Modell groß ansehen:
   `/scripts/cosmetic-check.html?wear=<Schlüssel>&color=<Farbe>&tint=<Hex>` in der Browser-Vorschau.
+- **Gemaltes Bild eines Cosmetics:** Ein Cosmetic kann ein Bild tragen (512 px, WebP in
+  `packages/jelly-scene/art/cosmetics/<Schlüssel>.webp`, höchstens 40 KB). Es multipliziert die Farbe jedes Materials
+  (`PICTURE` in `toon.frag.glsl`): Mittelgrau (linear 0,5) lässt sie, dunkler und heller zeichnet Nähte, Strick,
+  Maserung oder Fell hinein. So bleibt Einfärbbares einfärbbar, Neon bleibt ohne Bild. `pnpm pictures` im Paket
+  schreibt daraus `src/cosmeticPictureData.ts` (Data-URLs, vom Formatieren ausgenommen), `cosmeticPictures.ts` lädt sie
+  über ein `Image`: nie ein Bild in die GLB einbetten, der GLTFLoader lüde es über eine blob-URL, die die CSP
+  verbietet. UVs bekommt nur, was in `TEXTURED` steht (`apps/client/blender/unwrap.py`): Der Export legt sie bei jedem
+  Lauf gleich ab und speichert Normalen und UVs quantisiert. Gemalt wird mit TextureCraft über dessen Steuerkanal, je
+  Cosmetic ein Skript `apps/client/blender/paint/paint_<Schlüssel>.py` mit `paintkit.py`, Kacheln aus MaterialCraft in
+  `paint/tiles/`. Ändert sich eine Form, ändern sich ihre UVs: Malskript neu laufen lassen und ansehen. Ablauf in der
+  README des Blender-Ordners. Vergleich ohne Bild: `/scripts/cosmetic-check.html?wear=<Schlüssel>&plain`, mit `&csp`
+  unter den Bild-Regeln der App.
 - **Einfärbbares Cosmetic:** Materialien mit der Blender-Eigenschaft `tint` nehmen die Farbe des Trägers (1 genau,
   darunter dunkler, darüber zu Weiß hin, negativ dasselbe mit ihrer Gegenfarbe wie die Iris des Oktopus), der Rest bleibt. Dazu `Colorable` im Server (`rules/cosmetics.go`, neue
   API-Version), `COLORABLE` in `packages/jelly-scene/src/cosmetic.test.ts` und `colorable` in
