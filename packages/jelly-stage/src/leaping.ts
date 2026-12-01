@@ -72,8 +72,18 @@ export function findWeightSquash(above: number): number {
   return above > 0 ? WEIGHT_SQUASH * (1 - Math.exp(-above / WEIGHT_SCALE)) : 0;
 }
 
+/**
+ * Returns how long a jelly kicked up at `speed` jelly heights per second takes to come down to a
+ * floor `height` below its feet, in seconds.
+ */
+export function measureFall(height: number, speed: number, jellyHeight: number): number {
+  const gravity = GRAVITY * jellyHeight;
+  const velocity = speed * jellyHeight;
+  return (velocity + Math.sqrt(velocity * velocity + 2 * gravity * Math.max(0, height))) / gravity;
+}
+
 /** Throws a jelly up so it lands on a seat `rise` above its feet. */
-function launch(leaper: Leaper, rise: number, jellyHeight: number): void {
+export function launch(leaper: Leaper, rise: number, jellyHeight: number): void {
   leaper.airborne = true;
   leaper.velocity = Math.sqrt(2 * GRAVITY * jellyHeight * (rise + JUMP_APEX * jellyHeight));
 }

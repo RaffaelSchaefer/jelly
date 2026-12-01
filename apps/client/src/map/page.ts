@@ -7,9 +7,11 @@
 
 import type { StageHighlight, StagePlayer, StagePoint, StageView } from "@jelly/stage";
 
+import type { Resident } from "../pet";
 import type { JellyMenu } from "./actions";
 import type { Dock } from "./dock";
 import type { GlassLayer } from "./glass";
+import type { HomeGame } from "./homeGame";
 import type { NewsWatch } from "./newsWatch";
 import type { Notice } from "./notice";
 import type { JellySearch } from "./search";
@@ -19,6 +21,8 @@ import { countConga, type CongaScene } from "./conga";
 
 /** Ein Jelly, dessen Namen die Karte nicht kennt. */
 export const TEXT_UNKNOWN_JELLY = "dem Jelly";
+/** So lange wartet ein Klick auf den Boden, ob er ein Doppelklick wird, der nur zoomt. */
+export const DOUBLE_CLICK_MS = 280;
 
 /** Auf welchen Weg ein Stapel-Plan wartet (`stacks.ts`). Alle Zeiten in Serverzeit. */
 export interface StackWalk {
@@ -53,6 +57,12 @@ export interface MapPage {
   highlight: StageHighlight | null;
   /** Die Jellies vom letzten Lesen, für Namen. */
   players: StagePlayer[];
+  /** Solange keine LAN läuft, das eigene Jelly im Wohnzimmer (`home.ts`), sonst `null`. */
+  home: Resident | null;
+  /** Was die Leiste zu Hause zuletzt sagte, `null` außer Haus (`homeVisits.ts`). */
+  homeWhere: string | null;
+  /** Das Spiel am Automaten im Wohnzimmer (`homeGame.ts`). */
+  game: HomeGame;
   /** Abstand zur Uhr des Servers vom letzten Lesen. */
   clockOffset: number;
   /** Ein Aufruf läuft. Sie laufen einzeln, damit keiner einen neueren überholt. */

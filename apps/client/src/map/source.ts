@@ -7,18 +7,23 @@
 
 import type { StageEvent, StageMove, StagePoint, StageSource, StreamListener } from "@jelly/stage";
 
-import type { CatalogEntry, PartnerInvite, Settings } from "../pet";
+import type { CatalogEntry, PartnerInvite, Resident, Settings } from "../pet";
 
 import * as backend from "../backend";
 import { FRAME_RATE, PREVIEW_RULES } from "../pet";
 
 /** Das eigene Jelly, die Einstellungen und die Regeln, die die Karte betreffen. */
-type MapOwn = Omit<backend.MapState, "ownId" | "stage"> &
-  Pick<Settings, "reducedMotion" | "optimizedRendering" | "frameLimit"> & { id: number | null };
+type MapOwn = Omit<backend.MapState, "ownId" | "stage" | "resident"> &
+  Pick<Settings, "reducedMotion" | "optimizedRendering" | "frameLimit"> & {
+    id: number | null;
+    /** Das eigene Jelly im Wohnzimmer, solange keine LAN läuft, sonst `null`. */
+    home: Resident | null;
+  };
 
 /** Bis zum ersten Lesen: noch kein Jelly, Einstellungen und Regeln stehen auf ihrem Standard. */
 const UNREAD_OWN: MapOwn = {
   id: null,
+  home: null,
   reducedMotion: null,
   optimizedRendering: false,
   frameLimit: FRAME_RATE.default,
@@ -28,7 +33,10 @@ const UNREAD_OWN: MapOwn = {
 
 /** Was die Karte zusätzlich zur Bühne braucht. */
 export interface MapSource extends StageSource {
-  /** Stand vom letzten Lesen. */
+  /**
+   * Stand vom letzten Lesen. Hat `readState` keine Bühne geliefert, läuft keine LAN, und `home`
+   * nennt das Jelly fürs Wohnzimmer.
+   */
   readOwn: () => MapOwn;
   /** Stellt das Jelly neben ein anderes oder mit `null` weg. Liefert das neue Ziel. */
   setFollow: (playerId: number | null) => Promise<number | null>;
@@ -52,55 +60,9 @@ export interface MapSource extends StageSource {
   onInviteEvent: (handler: (event: StageEvent) => void) => void;
 }
 
-/**
- * Die Daten aus Rust. Erst läuft `listen`, dann wird gelesen: Rust wiederholt keine Ereignisse,
- * also hebt die Quelle auf, was vor `subscribe` ankommt.
- *
- * Ponytail: Der Puffer ist unbegrenzt, er lebt aber nur bis zum ersten geglückten Lesen.
- */
-export async function createDesktopSource(): Promise<MapSource> {
-  const early: StageEvent[] = [];
-  const earlyMoves: StageMove[] = [];
-  let listener: StreamListener | null = null;
-  let own = UNREAD_OWN;
-  let onInvite: ((event: StageEvent) => void) | null = null;
-  await backend.onStageEvent((event) => {
-    onInvite?.(event);
-    if (listener) listener.onEvent(event);
-    else early.push(event);
-  });
-  await backend.onStageMove((move) => {
-    if (listener) listener.onMove(move);
-    else earlyMoves.push(move);
-  });
-  // Vor dem ersten Lesen gibt es nichts zurückzusetzen: Das Lesen holt ohnehin den neuen Stand.
-  await backend.onStreamReset(() => listener?.onReset());
-  // Die Einstellungen liegen auf dem Gerät. Sie kommen vor allem an, was am Server scheitern kann:
-  // Ohne laufende LAN antwortet die Bühne mit `409`, die Karte bliebe sonst bei Glas und Standard.
-  const readSettings = async () => {
-    const { reducedMotion, optimizedRendering, frameLimit } = await backend.getSettings();
-    own = { ...own, reducedMotion, optimizedRendering, frameLimit };
-  };
+/** Was die Karte über Rust beim Server auslöst. Nichts davon hängt am Stand der Quelle. */
+function createDesktopActions(): Omit<MapSource, keyof StageSource | "readOwn" | "onInviteEvent"> {
   return {
-    readState: async () => {
-      await readSettings();
-      const { ownId, stage, ...rest } = await backend.getMapState();
-      own = { ...own, id: ownId, ...rest };
-      return stage;
-    },
-    // Die Bühne liest den Katalog zuerst. Scheitert schon er, gelten die Einstellungen trotzdem.
-    readCatalog: async () => {
-      await readSettings();
-      return backend.getCatalog();
-    },
-    subscribe: (firstEventId, next) => {
-      listener = next;
-      for (const event of early.splice(0)) {
-        if (event.id > firstEventId) next.onEvent(event);
-      }
-      for (const move of earlyMoves.splice(0)) next.onMove(move);
-    },
-    readOwn: () => own,
     setFollow: async (playerId) => {
       const game = await backend.setFollow(playerId);
       return game.me?.follow?.player_id ?? null;
@@ -123,6 +85,60 @@ export async function createDesktopSource(): Promise<MapSource> {
     cancelInvite: async (id) => {
       await backend.answerPartner(id, "cancelled");
     },
+  };
+}
+
+/**
+ * Die Daten aus Rust. Erst läuft `listen`, dann wird gelesen: Rust wiederholt keine Ereignisse,
+ * also hebt die Quelle auf, was vor `subscribe` ankommt. Ohne laufende LAN liefert `readState`
+ * keine Bühne, dafür steht das eigene Jelly in `readOwn().home`.
+ *
+ * Ponytail: Der Puffer ist unbegrenzt, er lebt aber nur bis zum ersten geglückten Lesen.
+ */
+export async function createDesktopSource(): Promise<MapSource> {
+  const early: StageEvent[] = [];
+  const earlyMoves: StageMove[] = [];
+  let listener: StreamListener | null = null;
+  let own = UNREAD_OWN;
+  let onInvite: ((event: StageEvent) => void) | null = null;
+  await backend.onStageEvent((event) => {
+    onInvite?.(event);
+    if (listener) listener.onEvent(event);
+    else early.push(event);
+  });
+  await backend.onStageMove((move) => {
+    if (listener) listener.onMove(move);
+    else earlyMoves.push(move);
+  });
+  // Vor dem ersten Lesen gibt es nichts zurückzusetzen: Das Lesen holt ohnehin den neuen Stand.
+  await backend.onStreamReset(() => listener?.onReset());
+  // Die Einstellungen liegen auf dem Gerät. Sie kommen vor allem an, was am Server scheitern kann,
+  // sonst bliebe die Karte nach einem Fehler bei Glas und Standard.
+  const readSettings = async () => {
+    const { reducedMotion, optimizedRendering, frameLimit } = await backend.getSettings();
+    own = { ...own, reducedMotion, optimizedRendering, frameLimit };
+  };
+  return {
+    ...createDesktopActions(),
+    readState: async () => {
+      await readSettings();
+      const { ownId, stage, resident, ...rest } = await backend.getMapState();
+      own = { ...own, id: ownId, home: stage ? null : resident, ...rest };
+      return stage;
+    },
+    // Die Bühne liest den Katalog zuerst. Scheitert schon er, gelten die Einstellungen trotzdem.
+    readCatalog: async () => {
+      await readSettings();
+      return backend.getCatalog();
+    },
+    subscribe: (firstEventId, next) => {
+      listener = next;
+      for (const event of early.splice(0)) {
+        if (event.id > firstEventId) next.onEvent(event);
+      }
+      for (const move of earlyMoves.splice(0)) next.onMove(move);
+    },
+    readOwn: () => own,
     onInviteEvent: (handler) => {
       onInvite = handler;
     },

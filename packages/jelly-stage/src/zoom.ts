@@ -13,9 +13,9 @@ import { MathUtils, type PerspectiveCamera, type Vector3 } from "three";
 
 import type { ScreenPoint } from "./lens.ts";
 
-import { toRoomRect, type FloorPoint, type RoomSize } from "./world.ts";
+import { toRoomRect, type FloorPoint, type FloorRect, type RoomSize } from "./world.ts";
 
-/** How close the view gets. 1 shows the whole room. */
+/** How close the view gets. 1 shows the whole room. A smaller room may stop earlier. */
 export const ZOOM_RANGE = { lowest: 1, highest: 6 };
 /** How fast the zoom reaches its goal and a released view springs back into the room, per second. */
 const RATES = { zoom: 14, spring: 10, edgeBrake: 18 };
@@ -57,6 +57,10 @@ export interface ZoomStage {
   /** Where the camera stands when it shows the whole room. */
   home: Vector3;
   room: RoomSize;
+  /** The floor the middle of the view may move over, the room itself without it. */
+  rect?: FloorRect;
+  /** The closest zoom, {@link ZOOM_RANGE} without it. */
+  closest?: number;
   /** What the page leaves free of the screen, in CSS pixels. The focus sits under its middle. */
   free: { width: number; top: number; bottom: number };
   /** Returns the floor under a point in CSS pixels, for the camera as it stands. */
@@ -66,6 +70,8 @@ export interface ZoomStage {
 /** What keeps the view in the room at one zoom. */
 export interface FocusBounds {
   room: RoomSize;
+  /** The floor the view stays over, the room itself without it. */
+  rect?: FloorRect;
   /** The focus of the whole room. */
   home: FloorPoint;
   /** How far the free view reaches from its focus, in floor units. */
@@ -101,6 +107,11 @@ export function createZoom(): StageZoom {
   };
 }
 
+/** Keeps a zoom between the whole room and the closest view of a stage. */
+export function clampZoom(factor: number, stage: Pick<ZoomStage, "closest">): number {
+  return MathUtils.clamp(factor, ZOOM_RANGE.lowest, stage.closest ?? ZOOM_RANGE.highest);
+}
+
 /** Share of the way a value moves toward its goal in `seconds` at `rate` per second. */
 function approach(rate: number, seconds: number): number {
   return 1 - Math.exp(-rate * seconds);
@@ -131,6 +142,7 @@ export function measureBounds(stage: ZoomStage, factor: number): FocusBounds {
   const floorAt = (x: number, y: number) => stage.findFloor({ x, y }) ?? middle;
   return {
     room: stage.room,
+    rect: stage.rect,
     home,
     reach: {
       left: middle.x - floorAt(0, center.y).x,
@@ -167,7 +179,7 @@ function clampBoth(value: number, zoomed: [number, number], edges: [number, numb
  */
 export function limitFocus(focus: FloorPoint, factor: number, bounds: FocusBounds): FloorPoint {
   const { home, reach } = bounds;
-  const rect = toRoomRect(bounds.room);
+  const rect = bounds.rect ?? toRoomRect(bounds.room);
   const free = 1 - 1 / factor;
   const around = (middle: number, low: number, high: number): [number, number] => [
     middle + (low - middle) * free,
@@ -275,7 +287,7 @@ export function stepZoom(zoom: StageZoom, stage: ZoomStage, frame: ZoomFrame): v
  * under `at` stays where it is.
  */
 export function zoomAt(zoom: StageZoom, stage: ZoomStage, factor: number, at?: ScreenPoint): void {
-  zoom.goal = MathUtils.clamp(zoom.goal * factor, ZOOM_RANGE.lowest, ZOOM_RANGE.highest);
+  zoom.goal = clampZoom(zoom.goal * factor, stage);
   const floor = at && !zoom.followsOwn ? stage.findFloor(at) : null;
   zoom.anchor = floor && at ? { floor, screen: at } : null;
 }
@@ -327,7 +339,7 @@ export interface PinchMove {
  */
 export function pinchAt(zoom: StageZoom, stage: ZoomStage, move: PinchMove): void {
   const grabbed = stage.findFloor(move.from);
-  const factor = MathUtils.clamp(zoom.factor * move.factor, ZOOM_RANGE.lowest, ZOOM_RANGE.highest);
+  const factor = clampZoom(zoom.factor * move.factor, stage);
   Object.assign(zoom, { factor, goal: factor, followsOwn: false, anchor: null, drag: null });
   Object.assign(zoom, { glide: NO_SWING, loose: false });
   placeCamera(stage, zoom);

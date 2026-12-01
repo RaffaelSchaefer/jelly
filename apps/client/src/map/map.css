@@ -12,6 +12,10 @@ button:focus-visible { outline: 2px solid #2059ed; outline-offset: 3px; }
 /* Das Bild läuft zum Rand hin in die Fläche dahinter aus. Es blendet ein, sobald der erste Stand da ist, während die Kamera vom eigenen Jelly wegfliegt. */
 #map { position: relative; z-index: 1; display: block; width: 100%; height: 100%; border-radius: var(--radius); -webkit-mask-image: radial-gradient(ellipse 72% 72% at center, #000 80%, transparent 100%); mask-image: radial-gradient(ellipse 72% 72% at center, #000 80%, transparent 100%); opacity: 0; transition: opacity 450ms ease-out; }
 #frame[data-ready] #map { opacity: 1; }
+/* Zu Hause: Violett wie `HOME_BACKGROUND` der Bühne statt der hellen Fläche. Das Bild läuft dort nicht in die Fläche aus, zusammen mit der Linse sähe das helle Auslaufen vor dunklem Grund wie ein Fehler aus. Stattdessen dunkeln die Ecken ab. */
+html[data-home] { --floor: #6a56c9; }
+html[data-home] #map { -webkit-mask-image: none; mask-image: none; }
+html[data-home] #frame::after { content: ''; position: absolute; inset: 0; z-index: 1; border-radius: var(--radius); background: radial-gradient(ellipse 78% 78% at center, transparent 52%, #1f145c8c 100%); pointer-events: none; }
 /* Ziehen und Spreizen mit Fingern behandelt die Karte selbst (`gesture.ts`). Sonst nähme der Browser den Zug und bräche ihn mit `pointercancel` ab. */
 #map, #drag { touch-action: none; }
 /* Beim Ziehen gilt die greifende Hand, auch über einem Jelly. */
@@ -46,6 +50,7 @@ html[data-glass] button.glass-pill:active { scale: 0.96; }
 .dock-group { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .dock-divider { flex: none; width: 1px; height: 22px; margin: 0 6px; background: currentColor; opacity: 0.35; }
 #own-state[hidden], #own-state[hidden] + .dock-divider { display: none; }
+#lan-tools[hidden], #lan-tools[hidden] + .dock-divider { display: none; }
 #dock .tool { flex: none; width: 36px; height: 36px; padding: 7px; border-radius: 10px; color: inherit; }
 #dock .tool svg { width: 22px; height: 22px; }
 @media (hover: hover) { #dock .tool:hover { background: #ffffff2e; box-shadow: none; } }
@@ -138,9 +143,13 @@ html[data-glass] #own-stack svg { filter: drop-shadow(0 1px 2px #0b1a2bb3); }
 /* Hinweise, Bestätigungen und Fehler, direkt über der Leiste. */
 #status { position: absolute; bottom: 74px; left: 50%; z-index: 3; box-sizing: border-box; max-width: calc(100% - 3rem); margin: 0; padding: 0.55rem 1rem; border-radius: 0.6rem; background: var(--ink); color: #f4f7f8; font: 600 0.8125rem system-ui, sans-serif; text-align: center; box-shadow: 0 4px 14px #0b1a2b40; translate: -50% 0; }
 #status[data-problem] { background: #4f1c0b; }
+/* Ein Hinweis liegt in einem kleinen Fenster über den Sitzsäcken: Zeiger und Klicks gehen durch ihn auf die Karte. Fehler behalten Auswahl und Kontextmenü zum Kopieren. */
+#status:not([data-problem]) { pointer-events: none; }
 #status[hidden] { display: none; }
 /* Solange die Suche offen ist, wartet die Meldung. */
 #frame:has(#find-panel:not([hidden])) #status { display: none; }
+/* Solange die Kamera das Spiel am Automaten zeigt, wartet sie ebenso, im kleinen Fenster läge sie über dem Bild (`homeGame.ts`). */
+html[data-arcade] #status { display: none; }
 
 /* Mit Finger oder Stift: Kleine Knöpfe treffen weiter um sich herum, Bild und Layout bleiben. Die Fläche liegt unter den Knöpfen (`z-index: -1`), so gewinnt beim Nachbarn immer der sichtbare Knopf, und das Glas liest weiter nur den Knopf selbst. */
 @media (any-pointer: coarse) {

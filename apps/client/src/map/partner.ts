@@ -199,6 +199,11 @@ export function cancelFlow(flow: PartnerFlow) {
     .catch((cause) => flow.context.report(String(cause)));
 }
 
+/** Vergisst den Ablauf, ohne den Server zu fragen: Endet die LAN, gibt es nichts zurückzuziehen. */
+export function dropFlow(flow: PartnerFlow) {
+  show(flow, { kind: "idle" });
+}
+
 /** Escape schließt Fenster und Wahl. Beim Warten braucht es den Knopf, das soll bewusst sein. */
 export function handleEscape(flow: PartnerFlow) {
   if (flow.step.kind === "gesture" || flow.step.kind === "target") show(flow, { kind: "idle" });

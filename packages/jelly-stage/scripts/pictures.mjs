@@ -2,8 +2,10 @@
  * Writes `src/newsPictureData.ts` from the pictures in `art/news`: every picture of the Jelly-News
  * as a data URL. So the server page (esbuild) and the app (Vite) bundle them without a loader of
  * their own, and the app needs no request its CSP would refuse. Beside it `src/newsTestCardData.ts`
- * from `art/backdrops/testcard.webp`, the test card of the stage screens. Run with `pnpm pictures`
- * after a picture changed. `--check` only reports whether both files are up to date, for the test.
+ * from `art/backdrops/testcard.webp`, the test card of the stage screens, and
+ * `src/livingRoomPictureData.ts` from `art/living-room`, the pictures of the living room. Run with
+ * `pnpm pictures` after a picture changed. `--check` only reports whether all three files are up to
+ * date, for the tests.
  *
  * @module
  */
@@ -11,6 +13,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { ROOM_PICTURES } from "../src/livingRoomLayout.ts";
 import { NEWS_PICTURES } from "../src/newsLines.ts";
 
 const ART = new URL("../art/news/", import.meta.url);
@@ -40,14 +43,39 @@ const TEST_CARD_HEAD = `/**
 /** The test card. */
 export const NEWS_TEST_CARD_DATA: string | null = `;
 
-/** Returns the module text for the pictures that exist. */
-export function writePictureModule() {
-  const lines = NEWS_PICTURES.flatMap((key) => {
-    const file = new URL(`${key}.webp`, ART);
+const ROOM_ART = new URL("../art/living-room/", import.meta.url);
+const ROOM_TARGET = new URL("../src/livingRoomPictureData.ts", import.meta.url);
+const ROOM_HEAD = `/**
+ * The pictures of the living room as data URLs. Written by \`pnpm pictures\` from
+ * \`art/living-room\`, do not edit by hand. A picture without a file is missing here, its surfaces
+ * keep their flat color.
+ *
+ * @module
+ */
+
+import type { RoomPicture } from "./livingRoomLayout.ts";
+
+/** The pictures by their key. */
+export const LIVING_ROOM_PICTURE_DATA: Partial<Record<RoomPicture, string>> = {
+`;
+
+/** Returns one line of a picture module per key with a file in `folder`. */
+function listPictureLines(keys, folder) {
+  return keys.flatMap((key) => {
+    const file = new URL(`${key}.webp`, folder);
     if (!existsSync(file)) return [];
     return [`  "${key}": "data:image/webp;base64,${readFileSync(file).toString("base64")}",\n`];
   });
-  return `${HEAD}${lines.join("")}};\n`;
+}
+
+/** Returns the module text for the pictures that exist. */
+export function writePictureModule() {
+  return `${HEAD}${listPictureLines(NEWS_PICTURES, ART).join("")}};\n`;
+}
+
+/** Returns the module text for the pictures of the living room that exist. */
+export function writeRoomPictureModule() {
+  return `${ROOM_HEAD}${listPictureLines(ROOM_PICTURES, ROOM_ART).join("")}};\n`;
 }
 
 /** Returns the module text for the test card, null in it when there is no file. */
@@ -66,11 +94,20 @@ function isCurrent(target, text) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = writePictureModule();
   const testCard = writeTestCardModule();
+  const room = writeRoomPictureModule();
   if (process.argv.includes("--check")) {
-    process.exit(isCurrent(TARGET, text) && isCurrent(TEST_CARD_TARGET, testCard) ? 0 : 1);
+    const current = [
+      isCurrent(TARGET, text),
+      isCurrent(TEST_CARD_TARGET, testCard),
+      isCurrent(ROOM_TARGET, room),
+    ];
+    process.exit(current.every(Boolean) ? 0 : 1);
   }
   writeFileSync(TARGET, text);
   writeFileSync(TEST_CARD_TARGET, testCard);
+  writeFileSync(ROOM_TARGET, room);
   console.log(`${text.split("\n").length - HEAD.split("\n").length - 1} pictures, ${text.length} bytes`);
   console.log(`test card: ${testCard.length} bytes`);
+  const roomCount = room.split("\n").length - ROOM_HEAD.split("\n").length - 1;
+  console.log(`living room: ${roomCount} pictures, ${room.length} bytes`);
 }

@@ -1,0 +1,8 @@
+# TextureCraft and MaterialCraft projects: large, and the scripts beside them paint them again.
+*.tcraft
+*.mcmat
+# Written by the paint runs.
+paint/*/paint/
+paint/*/out/
+textures/out/
+textures/final/

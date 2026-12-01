@@ -5,14 +5,21 @@
  * auf ein fremdes öffnet dessen Fenster (`actions.ts`), einer auf den Boden einen Ausflug, einer
  * auf einen Hinweis am Rand fliegt hin. Ein Doppelklick zoomt. Beim Öffnen fliegt die Kamera vom
  * eigenen Jelly auf die ganze Halle. Laufen die Jelly-News, filmt die News-Kamera der Bühne nur auf
- * Wunsch (`newsWatch.ts`). Ein Klick ins Bild der Sendung führt dann zurück zur Karte.
+ * Wunsch (`newsWatch.ts`). Ein Klick ins Bild der Sendung führt dann zurück zur Karte. Läuft keine
+ * LAN, zeigt die Karte das Wohnzimmer mit dem eigenen Jelly (`home.ts`), Klicks und Tipps schicken
+ * es dort zu seinen Plätzen (`homeVisits.ts`), am Automaten spielt es „Heimweg“ (`homeGame.ts`).
  *
  * Reines TypeScript ohne React: Außer der Canvas gibt es hier nur Knöpfe und eine Statuszeile.
  *
  * @module
  */
 
-import { createStageView, type ScreenPoint, type StageState } from "@jelly/stage";
+import {
+  createStageView,
+  type HomePlaceKey,
+  type ScreenPoint,
+  type StageState,
+} from "@jelly/stage";
 
 import { desktop, windowAction } from "../backend";
 import { knownPetColor, pointerTypeOf, reachOf } from "../pet";
@@ -21,9 +28,19 @@ import { flyToJelly, follow, goTo, highlight } from "./commands";
 import { chooseFollow } from "./conga";
 import { createDock } from "./dock";
 import { startGlass } from "./glass";
+import { enterHome, leaveHome } from "./home";
+import { createHomeGame, holdsDoubleClick, listenToHomeGame } from "./homeGame";
+import { clickHome, escapeHome, followHome } from "./homeVisits";
 import { createNewsWatch } from "./newsWatch";
 import { createNotice } from "./notice";
-import { applyAway, applyMarks, findName, readCongaScene, type MapPage } from "./page";
+import {
+  applyAway,
+  applyMarks,
+  DOUBLE_CLICK_MS,
+  findName,
+  readCongaScene,
+  type MapPage,
+} from "./page";
 import {
   cancelFlow,
   handleEscape,
@@ -49,10 +66,9 @@ const RELOAD_DELAY_MS = 2000;
 const SUPERSAMPLING = 1;
 /** Oben die Fensterknöpfe, unten die Leiste (`#dock` in `map.css`): Die Halle passt dazwischen. */
 const INSETS = { top: 44, bottom: 70 };
-/** So lange wartet ein Ausflug, ob der Klick ein Doppelklick wird. */
-const DOUBLE_CLICK_MS = 280;
 const DOUBLE_CLICK_ZOOM = 2;
-const TEXT_NO_LAN = "Gerade läuft keine LAN.";
+/** Eine laufende LAN ohne Raumkarte und ohne Jellies. Ohne LAN steht das Wohnzimmer da. */
+const TEXT_EMPTY_HALL = "Die Halle ist noch leer.";
 const TEXT_NO_WEBGL = "Dieses Gerät kann die 3D-Karte nicht zeichnen.";
 const OS_REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -102,8 +118,9 @@ function applySettings(page: MapPage) {
   page.glass?.setReducedMotion(reduced);
 }
 
-/** Übernimmt, was ein neuer Stand für die Seite bedeutet. */
+/** Übernimmt, was ein neuer Stand für die Seite bedeutet. Mit einer Bühne läuft eine LAN. */
 function applyState(page: MapPage, state: StageState) {
+  leaveHome(page);
   const { id, trip } = page.source.readOwn();
   const own = state.players.find((player) => player.id === id);
   page.players = state.players;
@@ -113,7 +130,9 @@ function applyState(page: MapPage, state: StageState) {
   page.menu.refresh();
   applySettings(page);
   if (own) page.glass?.setLook(knownPetColor(own.color));
-  page.notice.setNote(state.areas.length === 0 && state.players.length === 0 ? TEXT_NO_LAN : "");
+  page.notice.setNote(
+    state.areas.length === 0 && state.players.length === 0 ? TEXT_EMPTY_HALL : "",
+  );
   page.notice.setReadProblem("");
   showMap(page, own !== undefined);
 }
@@ -127,6 +146,8 @@ function closeWindows(page: MapPage): boolean {
 
 /** Lässt das eigene Jelly aufleuchten. Vor dem ersten Lesen ist es noch nicht bekannt. */
 function highlightOwn(page: MapPage) {
+  // Ohne LAN leuchtet nichts, auch nicht per Taste H.
+  if (page.home) return;
   closeWindows(page);
   const { id } = page.source.readOwn();
   if (id !== null) void highlight(page, id);
@@ -189,7 +210,7 @@ function leaveNewsByClick(page: MapPage): boolean {
 /**
  * Ein Klick auf die Bühne. Ein Hinweis am Rand fliegt hin. Dann hat der laufende Partner-Ablauf
  * Vorrang, dann schließt er ein offenes Fenster. Sonst entscheidet, was unter dem Zeiger liegt: das
- * eigene Jelly, ein fremdes oder der Boden.
+ * eigene Jelly, ein fremdes oder der Boden. Zu Hause gilt `clickHome`.
  */
 function handleClick(page: MapPage, flow: PartnerFlow, point: ScreenPoint) {
   const hinted = page.view?.hintAt(point, page.reach) ?? null;
@@ -210,9 +231,11 @@ function handleClick(page: MapPage, flow: PartnerFlow, point: ScreenPoint) {
 
 /**
  * Ein Doppelklick zoomt auf den Punkt und lässt die Kamera dort. Ein geplanter Ausflug entfällt.
- * Hat sein erster Klick die Sendung verlassen, bleibt die Karte, wie sie war.
+ * Hat sein erster Klick die Sendung verlassen, bleibt die Karte, wie sie war, ebenso im Spiel am
+ * Automaten: Zwei schnelle Hüpfer sind kein Zoom.
  */
 function handleDoubleClick(page: MapPage, point: ScreenPoint) {
+  if (page.home && holdsDoubleClick(page)) return;
   if (page.leftNewsByClick) {
     page.leftNewsByClick = false;
     return;
@@ -222,11 +245,16 @@ function handleDoubleClick(page: MapPage, point: ScreenPoint) {
   page.view.zoomInAt(point, DOUBLE_CLICK_ZOOM);
 }
 
-/** Escape schließt erst Fenster und Wahl. Ist nichts offen, führt sie von der Sendung zurück. */
+/**
+ * Escape schließt erst Fenster und Wahl. Ist nichts offen, führt sie von der Sendung zurück, zu
+ * Hause holt sie das Jelly zurück auf den Teppich.
+ */
 function pressEscape(page: MapPage, flow: PartnerFlow) {
   const wasChoosing = flow.step.kind === "gesture" || flow.step.kind === "target";
   handleEscape(flow);
-  if (!closeWindows(page) && !wasChoosing) page.view?.watchNews(false);
+  if (closeWindows(page) || wasChoosing) return;
+  if (page.home) escapeHome(page);
+  else page.view?.watchNews(false);
 }
 
 /**
@@ -237,7 +265,9 @@ function listenToClicks(page: MapPage, flow: PartnerFlow) {
   page.canvas.addEventListener("click", (event) => {
     page.reach = reachOf(pointerTypeOf(event));
     // Der zweite Klick eines Doppelklicks gehört dem Zoom. Während der Sendung führt der erste zurück.
-    if (event.detail <= 1 && !leaveNewsByClick(page)) handleClick(page, flow, pointOf(event));
+    if (event.detail > 1 || leaveNewsByClick(page)) return;
+    if (page.home) clickHome(page, pointOf(event));
+    else handleClick(page, flow, pointOf(event));
   });
   page.canvas.addEventListener("dblclick", (event) => handleDoubleClick(page, pointOf(event)));
 }
@@ -248,6 +278,7 @@ function listenToInput(page: MapPage, flow: PartnerFlow) {
   listenToZoom({ canvas: page.canvas, readView: () => page.view });
   listenToHover(page.canvas, () => page.view);
   listenToClicks(page, flow);
+  listenToHomeGame(page);
   blockContextMenu(document);
   document.querySelector("#partner-cancel")!.addEventListener("click", () => cancelFlow(flow));
   document.querySelector("#own-stack")!.addEventListener("click", () => {
@@ -283,6 +314,7 @@ function followFrame(page: MapPage, flow: PartnerFlow) {
   if (!page.view) return;
   if (page.news.show(page.view.readNews())) makeRoomForNews(page, flow);
   page.dock.showCamera(page.view.readCamera());
+  followHome(page);
   page.menu.place();
   placeGestures(flow);
   watchStackPlan(page);
@@ -314,7 +346,14 @@ function startView(page: MapPage, flow: PartnerFlow) {
       insets: INSETS,
       // Die Karte gehört dem Nutzer: Die News-Kamera filmt nur nach „Sendung ansehen“.
       newsCamera: "manual",
+      // Erst ohne LAN: Modell und Bilder des Wohnzimmers liegen in einem eigenen Chunk.
+      livingRoom: () => import("@jelly/stage/living-room"),
       onState: (state) => applyState(page, state),
+      onNoStage: () => {
+        applySettings(page);
+        enterHome(page, flow);
+        showMap(page, page.home !== null);
+      },
       onError: (cause) => {
         // Vor der Meldung: Sie steigt nur auf, wenn „Weniger Bewegung“ aus ist.
         applySettings(page);
@@ -364,6 +403,9 @@ function createPage(source: MapPage["source"]): MapPage {
     destination: null,
     highlight: null,
     players: [],
+    home: null,
+    homeWhere: null,
+    game: createHomeGame(),
     clockOffset: 0,
     acting: false,
     pendingTrip: undefined,
@@ -386,6 +428,12 @@ async function startMap() {
     : (await import("./preview")).createPreviewSource();
   const page = createPage(source);
   const flow = createPartnerFlow(page);
+  // Für Aufnahmen per DevTools-Protokoll, wie `window.livingRoomCheck` der Prüfseite. Nur in der Vorschau.
+  if (!desktop) {
+    const readHome = () => page.view?.readHome() ?? null;
+    const locatePlace = (place: HomePlaceKey) => page.view?.locatePlace(place) ?? null;
+    Object.assign(window, { jellyMap: { readHome, locatePlace } });
+  }
   listenToInput(page, flow);
   listenToWindowTools();
   // Welcher Modus gilt, sagt erst das erste Lesen. Bis dahin steht nur die Schrift da, wie bisher,

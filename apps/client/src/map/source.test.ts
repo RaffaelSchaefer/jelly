@@ -34,3 +34,20 @@ it("kennt die Einstellungen auch, wenn schon der Katalog scheitert", async () =>
 
   expect(source.readOwn()).toMatchObject(OPTIMIZED);
 });
+
+it("liefert ohne laufende LAN keine Bühne, dafür das eigene Jelly fürs Wohnzimmer", async () => {
+  const resident = { id: 7, name: "Glibber", color: "mint", equipped: {} };
+  const map = { ownId: 7, nearDistance: 1.5, trip: null, resident };
+  backend.getSettings.mockResolvedValue(OPTIMIZED);
+  backend.getMapState.mockResolvedValue({ ...map, stage: null });
+  const source = await createDesktopSource();
+
+  await expect(source.readState()).resolves.toBeNull();
+  expect(source.readOwn()).toMatchObject({ id: 7, home: resident, ...OPTIMIZED });
+
+  // Beginnt die LAN, ist das Wohnzimmer vergessen.
+  const stage = { players: [], areas: [] };
+  backend.getMapState.mockResolvedValue({ ...map, stage });
+  await expect(source.readState()).resolves.toBe(stage);
+  expect(source.readOwn().home).toBeNull();
+});

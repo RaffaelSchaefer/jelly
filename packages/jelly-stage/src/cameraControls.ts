@@ -2,25 +2,37 @@
  * The camera of a running view as a page uses it: zoom, drag, flights to a jelly and the flight out
  * of the own jelly when the view opens. `zoom.ts` holds the view, `flight.ts` the way between two.
  * Without a page that calls these, as on the big stage, the camera shows the whole room, and films
- * the Jelly-News while they are on air (`newsCameraRig.ts`). A hand on the camera ends that.
+ * the Jelly-News while they are on air (`newsCameraRig.ts`). At home it shows the screen of the
+ * arcade cabinet while a game plays (`arcadeShot.ts`). A hand on the camera ends both.
  *
  * @module
  */
 
 import type { JellySpot } from "./jellies.ts";
 import type { ScreenPoint } from "./lens.ts";
-import type { NewsView } from "./newsCamera.ts";
+import type { NewsPose, NewsView } from "./newsCamera.ts";
 import type { NewsGaze } from "./newsShots.ts";
 import type { StageScene } from "./scene.ts";
-import type { FloorPoint, RoomSize } from "./world.ts";
+import type { FloorPoint } from "./world.ts";
 
+import {
+  aimShot,
+  createScreenShot,
+  hasShotArrived,
+  planScreenShot,
+  readCameraPose,
+  stepScreenShot,
+  type ScreenShot,
+} from "./arcadeShot.ts";
 import { findFloor, readPickView } from "./floorPicking.ts";
 import { hasLanded, planFlight, poseAt, type CameraPose, type Flight } from "./flight.ts";
 import { keepHalf, type StageInsets } from "./insets.ts";
 import {
+  applyNewsPose,
   createNewsRig,
   filmNews,
   readNewsRig,
+  returnToFit,
   stopFilming,
   type NewsCameraFrame,
   type NewsCameraMode,
@@ -28,6 +40,7 @@ import {
   type NewsRig,
 } from "./newsCameraRig.ts";
 import {
+  clampZoom,
   createZoom,
   findHomeFocus,
   limitFocus,
@@ -107,14 +120,33 @@ export interface ViewCamera {
   film: (frame: NewsCameraFrame) => NewsGaze | null;
   /** Reports whether the news camera holds the camera in this frame. */
   isFilming: () => boolean;
-  /** Moves zoom and flights on, after the jellies moved. Does nothing while the news are filmed. */
+  /**
+   * Moves zoom and flights on, after the jellies moved, or the shot onto the screen of the arcade.
+   * Does nothing while the news are filmed.
+   */
   update: (frame: CameraFrame) => void;
+  /**
+   * Flies onto the screen of the arcade cabinet and stays there, or with false back to the map. Any
+   * hand on the camera ends the shot at once.
+   */
+  showScreen: (on: boolean) => void;
+  /** Where the shot onto the screen heads: the screen, back to the map, or null for off. */
+  readScreen: () => ScreenShot["goal"];
+  /**
+   * Shows the whole room again, following the own jelly as soon as the view gets closer: after the
+   * room changed, such as between the hall and the living room. Stops a flight and the news camera.
+   */
+  reset: () => void;
 }
+
+/** The room the camera shows: its size, the floor it may move over and how close it may get. */
+export type CameraRoom = Pick<ZoomStage, "room" | "rect" | "closest">;
 
 /** The parts of a view the camera works on. Room, lens and bands are read anew, they can change. */
 export interface CameraSource {
   stage: Pick<StageScene, "camera" | "home" | "fitted">;
-  hall: { size: RoomSize };
+  /** The hall, or the living room while the view shows the home. */
+  readRoom: () => CameraRoom;
   canvas: HTMLCanvasElement;
   lens: { strength: number };
   readInsets: () => StageInsets;
@@ -137,6 +169,7 @@ interface CameraMemory {
   followsAfter: boolean;
   reducedMotion: boolean;
   news: NewsRig;
+  shot: ScreenShot;
 }
 
 /** Returns where a jelly stands on the floor. */
@@ -164,7 +197,8 @@ function startFlight(memory: CameraMemory, stage: ZoomStage, frame: CameraFrame)
   const own = findFeet(frame.spots, frame.ownId);
   if (goal === "intro") {
     if (!own || frame.reducedMotion) return;
-    const start: CameraPose = { factor: INTRO.factor, focus: { x: own.x, z: own.z } };
+    const factor = clampZoom(INTRO.factor, stage);
+    const start: CameraPose = { factor, focus: { x: own.x, z: own.z } };
     const whole: CameraPose = { factor: 1, focus: findHomeFocus(stage) };
     memory.flight = planFlight(start, whole, stage.room.width, INTRO.wait);
     Object.assign(memory, { chased: null, followsAfter: true });
@@ -173,7 +207,8 @@ function startFlight(memory: CameraMemory, stage: ZoomStage, frame: CameraFrame)
     const feet = findFeet(frame.spots, chased);
     if (!feet) return;
     const from: CameraPose = { factor: zoom.factor, focus: zoom.focus };
-    const to: CameraPose = { factor: Math.max(zoom.goal, FLY_FACTOR), focus: feet };
+    const factor = clampZoom(Math.max(zoom.goal, FLY_FACTOR), stage);
+    const to: CameraPose = { factor, focus: feet };
     memory.flight = planFlight(from, to, stage.room.width);
     Object.assign(memory, { chased, followsAfter: goal === "own" });
   }
@@ -223,6 +258,7 @@ function createControls(
   };
   const steer = () => {
     takeBack();
+    dropShot(memory, source, readStage);
     cancelFlight(memory);
   };
   const request = (goal: FlightGoal) => {
@@ -243,7 +279,8 @@ function createControls(
       steer();
       panBetween(zoom, readStage(), { from, to, at: performance.now() });
     },
-    releasePan: () => releasePan(zoom, source.hall.size, performance.now(), memory.reducedMotion),
+    releasePan: () =>
+      releasePan(zoom, source.readRoom().room, performance.now(), memory.reducedMotion),
     pinch: (from, to, factor) => {
       steer();
       pinchAt(zoom, readStage(), { from, to, factor });
@@ -290,9 +327,61 @@ function filmFrame(
   return gaze;
 }
 
+/** Puts the camera where the zoom of the map has it. */
+function placeMap(memory: CameraMemory, source: CameraSource, readStage: () => ZoomStage): void {
+  returnToFit(source.stage);
+  placeCamera(readStage(), memory.zoom);
+}
+
+/** Ends the shot onto the screen at once: a hand on the camera gets the map as it left it. */
+function dropShot(memory: CameraMemory, source: CameraSource, readStage: () => ZoomStage): void {
+  if (!memory.shot.goal) return;
+  memory.shot.goal = null;
+  placeMap(memory, source, readStage);
+}
+
+/** Sets the shot off onto the screen, or back to the map. */
+function showScreen(memory: CameraMemory, source: CameraSource, on: boolean): void {
+  const { shot } = memory;
+  if (on && shot.goal !== "screen") {
+    cancelFlight(memory);
+    aimShot(shot, "screen", source.stage.camera);
+  } else if (!on && shot.goal === "screen") {
+    aimShot(shot, "map", source.stage.camera);
+  }
+}
+
+/** Moves the shot one frame on. Back on the map, the zoom takes over exactly where it left. */
+function stepShot(
+  memory: CameraMemory,
+  source: CameraSource,
+  frame: CameraFrame,
+  readStage: () => ZoomStage,
+): void {
+  const { shot } = memory;
+  let to: NewsPose;
+  if (shot.goal === "screen") {
+    to = planScreenShot(readNewsView(source));
+  } else {
+    placeMap(memory, source, readStage);
+    to = readCameraPose(source.stage.camera);
+  }
+  applyNewsPose(source.stage.camera, stepScreenShot(shot, frame, to));
+  if (shot.goal === "map" && hasShotArrived(shot)) dropShot(memory, source, readStage);
+}
+
+/** Shows the whole room again, see {@link ViewCamera.reset}. */
+function resetCamera(memory: CameraMemory, source: CameraSource): void {
+  memory.news.armed = false;
+  memory.shot.goal = null;
+  if (memory.news.filming) stopFilming(memory.news, source.stage);
+  Object.assign(memory, { request: null, flight: null, chased: null, followsAfter: true });
+  Object.assign(memory.zoom, createZoom());
+}
+
 /** Creates the camera of a view, which starts with the whole room. */
 export function createViewCamera(source: CameraSource): ViewCamera {
-  const { stage, hall, canvas, lens } = source;
+  const { stage, canvas, lens } = source;
   const memory: CameraMemory = {
     zoom: createZoom(),
     request: null,
@@ -301,6 +390,7 @@ export function createViewCamera(source: CameraSource): ViewCamera {
     followsAfter: true,
     reducedMotion: false,
     news: createNewsRig(source.newsCamera),
+    shot: createScreenShot(),
   };
   const readStage = (): ZoomStage => {
     const view = readPickView(canvas, lens);
@@ -308,7 +398,7 @@ export function createViewCamera(source: CameraSource): ViewCamera {
     const insets = keepHalf(view.size, source.readInsets());
     return {
       ...stage,
-      room: hall.size,
+      ...source.readRoom(),
       free: { width, top: insets.top, bottom: height - insets.bottom },
       findFloor: (point) => findFloor(stage.camera, point, view),
     };
@@ -320,6 +410,10 @@ export function createViewCamera(source: CameraSource): ViewCamera {
     update: (frame) => {
       memory.reducedMotion = frame.reducedMotion;
       if (memory.news.filming) return;
+      if (memory.shot.goal) {
+        stepShot(memory, source, frame, readStage);
+        return;
+      }
       const zoomStage = readStage();
       if (memory.request !== null) startFlight(memory, zoomStage, frame);
       if (memory.flight) {
@@ -330,5 +424,8 @@ export function createViewCamera(source: CameraSource): ViewCamera {
       const { seconds, reducedMotion } = frame;
       stepZoom(memory.zoom, zoomStage, { seconds, own, reducedMotion });
     },
+    reset: () => resetCamera(memory, source),
+    showScreen: (on) => showScreen(memory, source, on),
+    readScreen: () => memory.shot.goal,
   };
 }

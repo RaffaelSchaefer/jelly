@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de" data-surface="preview">
+  <head>
+    <meta charset="utf-8" />
+    <title>Wohnzimmer-Prüfung</title>
+    <script>
+      // Mit `?csp` gilt die CSP der App (tauri.conf.json), bevor das Modul lädt: Ein Bild über eine
+      // blob-URL oder ein fetch scheitern dann wie im gebauten Binary.
+      if (new URLSearchParams(location.search).has("csp")) {
+        document.write(
+          '<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' asset: http://asset.localhost data:; connect-src ipc: http://ipc.localhost; object-src \'none\'; base-uri \'self\'" />',
+        );
+      }
+    </script>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #eef4fa;
+      }
+      #room {
+        position: fixed;
+        inset: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="room"></div>
+    <script type="module" src="./living-room-check.mjs"></script>
+  </body>
+</html>

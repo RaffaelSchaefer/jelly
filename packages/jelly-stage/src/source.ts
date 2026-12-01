@@ -45,8 +45,8 @@ export interface StreamListener {
 
 /** The data of a stage view. */
 export interface StageSource {
-  /** Reads all jellies and areas. */
-  readState: () => Promise<StageState>;
+  /** Reads all jellies and areas, null while there is no stage to read, as while no LAN runs. */
+  readState: () => Promise<StageState | null>;
   /** Reads the fixed lists. */
   readCatalog: () => Promise<StageCatalog>;
   /** Starts the events after `firstEventId`. The view calls this once, after its first state. */

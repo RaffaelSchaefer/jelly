@@ -71,6 +71,8 @@ export interface OverlayFrame extends PickScene {
   reducedMotion: boolean;
   /** While the news camera films: where texts of the jellies may go. Null anywhere. */
   textBounds: TextBounds | null;
+  /** A place of the home lies under the pointer, which a click sends the resident to. */
+  isOverPlace?: boolean;
 }
 
 /** Nothing under the pointer. */
@@ -165,7 +167,7 @@ export function paintOverlay(
     drawNewsBar(context, frame.news, { ...frame, serverTime });
   }
   const isOverHint = pointer !== null && pickEdgeHint(hints, pointer) !== null;
-  const canClick = isOverHint || hovered.isOwn || hovered.playerId !== null;
+  const canClick = isOverHint || hovered.isOwn || hovered.playerId !== null || frame.isOverPlace;
   context.canvas.style.cursor = canClick ? "pointer" : "";
   return { hovered, hints };
 }

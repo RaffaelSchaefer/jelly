@@ -10,10 +10,10 @@ import type { StageMemory } from "./viewMemory.ts";
 
 import { createEffects, isFreshEvent, isPulseEvent, updateEffects } from "./effects.ts";
 import { rebuildHall } from "./hall.ts";
+import { fitShownRoom } from "./homeFit.ts";
 import { pulseJelly, syncJellies } from "./jellies.ts";
 import { findPositions, playMoves, pruneMoves } from "./moves.ts";
 import { flashNews, noteNewsStart } from "./newsDirector.ts";
-import { resizeStageScene } from "./scene.ts";
 import { ANIMATION_EVENTS, STATE_EVENTS } from "./source.ts";
 import { applyStackChange, STACK_CHANGED } from "./stackEvents.ts";
 import { createStreamOpenings } from "./streamOpens.ts";
@@ -25,14 +25,17 @@ const RELOAD_DELAY_MS = 500;
 const STATE_EVENT_TYPES = new Set(STATE_EVENTS);
 const ANIMATION_EVENT_TYPES = new Set(ANIMATION_EVENTS);
 
-/** Builds the hall for the areas and the size of a state. Floor and camera follow a new size. */
+/**
+ * Builds the hall for the areas and the size of a state. Floor and camera follow a new size, unless
+ * the home is on show: then the hall waits, hidden, for the LAN to come back.
+ */
 function applyHall(memory: StageMemory, state: StageState): void {
   const { hall, stage, screen } = memory;
   const size = measureRoom(state.room);
   const isResized = size.width !== hall.size.width || size.depth !== hall.size.depth;
   rebuildHall(hall, stage.scene, state.areas, size);
-  if (isResized && screen) {
-    resizeStageScene(stage, screen, size);
+  if (isResized && !memory.home.home) {
+    fitShownRoom(stage, screen, memory);
   }
 }
 
@@ -54,10 +57,17 @@ function applyState(memory: StageMemory, state: StageState): void {
   }
   pruneMoves(memory.moves, state.players);
   applyHall(memory, state);
+  // At home the cast is the resident alone, the page brings the LAN back with `setHome(null)`.
+  if (!memory.home.home) castLan(memory);
+}
+
+/** Puts the jellies of the LAN as last read on the stage, where their moves put them now. */
+export function castLan(memory: StageMemory): void {
+  const players = memory.state?.players ?? [];
   const now = Date.now();
   const moves = readMoves(memory, now);
-  const positions = findPositions(state.players, moves, now + memory.clockOffset, memory.hall.size);
-  syncJellies(memory.cast, state.players, positions);
+  const positions = findPositions(players, moves, now + memory.clockOffset, memory.hall.size);
+  syncJellies(memory.cast, players, positions);
 }
 
 /** Hands an event to the Jelly-News: a fresh award is breaking news, and their own start tells the time. */
@@ -108,6 +118,10 @@ async function readEverything(memory: StageMemory): Promise<void> {
     memory.signLabels = new Map(memory.catalog.signs.map((sign) => [sign.key, sign.label]));
   }
   const state = await source.readState();
+  if (!state) {
+    memory.options.onNoStage?.();
+    return;
+  }
   applyState(memory, state);
   onState?.(state);
   if (!memory.streamOpened) {

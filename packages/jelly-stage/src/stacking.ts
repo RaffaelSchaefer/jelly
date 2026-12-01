@@ -126,7 +126,12 @@ export interface Stacking {
   /** Only jellies on the stage that have to do with a tower have one. */
   perches: Map<number, Perch>;
   clock: StackClock;
+  /** Poses set from outside in this frame, by player ID: the resident on its seat at home. */
+  held: ReadonlyMap<number, PerchPose>;
 }
+
+/** No poses from outside, as in the hall. */
+const NOTHING_HELD: ReadonlyMap<number, PerchPose> = new Map();
 
 /** Creates stacking for jellies of this height, without towers. */
 export function createStacking(jellyHeight: number): Stacking {
@@ -136,6 +141,7 @@ export function createStacking(jellyHeight: number): Stacking {
     membership: new Map(),
     perches: new Map(),
     clock: { time: 0, serverTime: 0, seconds: 0, reducedMotion: false },
+    held: NOTHING_HELD,
   };
 }
 
@@ -212,10 +218,17 @@ function seatTower(stacking: Stacking, stack: StageStack): void {
 
 /**
  * Starts a frame: takes over the running stacks, measures each tower and lets the towers that are
- * gone fall apart. Call it once per frame before {@link stepPerch}.
+ * gone fall apart. Call it once per frame before {@link stepPerch}. `held` are poses set from
+ * outside, which {@link stepPerch} hands back as they are.
  */
-export function beginStacking(stacking: Stacking, stacks: StageStack[], clock: StackClock): void {
+export function beginStacking(
+  stacking: Stacking,
+  stacks: StageStack[],
+  clock: StackClock,
+  held: ReadonlyMap<number, PerchPose> = NOTHING_HELD,
+): void {
   Object.assign(stacking.clock, clock);
+  stacking.held = held;
   stacking.membership.clear();
   for (const tower of stacking.towers.values()) tower.seen = false;
   for (const stack of stacks) seatTower(stacking, stack);
@@ -320,9 +333,20 @@ function isAtRest(perch: Perch): boolean {
 
 /**
  * Moves a jelly one frame on and returns how it stands because of stacking. Returns null for a
- * jelly that has nothing to do with a tower: it simply stands on its floor.
+ * jelly that has nothing to do with a tower: it simply stands on its floor. A pose held from outside
+ * this frame comes back as it is.
  */
 export function stepPerch(
+  stacking: Stacking,
+  playerId: number,
+  move: StageMove | undefined,
+  position: FloorPoint,
+): PerchPose | null {
+  return stacking.held.get(playerId) ?? stepTowerPerch(stacking, playerId, move, position);
+}
+
+/** Moves a jelly of a tower one frame on, see {@link stepPerch}. */
+function stepTowerPerch(
   stacking: Stacking,
   playerId: number,
   move: StageMove | undefined,

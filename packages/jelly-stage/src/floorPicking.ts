@@ -7,6 +7,7 @@
 
 import { Plane, Raycaster, Vector2, Vector3, type PerspectiveCamera } from "three";
 
+import type { PickRay } from "./homePicking.ts";
 import type { ScreenPoint, ScreenSize } from "./lens.ts";
 import type { StagePoint } from "./types.ts";
 import type { FloorPoint, RoomSize } from "./world.ts";
@@ -42,6 +43,27 @@ function castToFloor(
   raycaster.setFromCamera(coordinates, camera);
   const hit = raycaster.ray.intersectPlane(FLOOR_PLANE, new Vector3());
   return hit && { x: hit.x, z: hit.z };
+}
+
+/** Reused for every ray through the picture, so casting one allocates only its result. */
+const CASTER = new Raycaster();
+const CORNER = new Vector2();
+
+/** Returns the ray through a point in CSS pixels as it leaves the camera, after undoing the lens. */
+export function castPickRay(
+  camera: PerspectiveCamera,
+  point: ScreenPoint,
+  view: PickView,
+): PickRay {
+  const { size, lensStrength } = view;
+  const flat = unbendFromLens(point, size, lensStrength);
+  CORNER.set((flat.x / size.width) * 2 - 1, 1 - (flat.y / size.height) * 2);
+  CASTER.setFromCamera(CORNER, camera);
+  const { origin, direction } = CASTER.ray;
+  return {
+    origin: { x: origin.x, y: origin.y, z: origin.z },
+    direction: { x: direction.x, y: direction.y, z: direction.z },
+  };
 }
 
 /** Returns the floor under a point in CSS pixels, also beyond the room. Null when it shows no floor. */

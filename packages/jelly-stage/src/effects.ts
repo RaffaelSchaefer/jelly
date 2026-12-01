@@ -176,7 +176,10 @@ function createEmoteEffects(playerId: number, key: string, now: number): StageEf
   ];
 }
 
-/** The latest gesture replaces a previous one; elapsed seconds use the effect clock. */
+/**
+ * The latest gesture replaces a previous one; elapsed seconds use the effect clock. It lasts as long
+ * as its effect, as a gesture of the resident at its place at home.
+ */
 export function findEmote(
   effects: StageEffect[],
   playerId: number,
@@ -187,7 +190,8 @@ export function findEmote(
     if (item.kind === "emote" && item.playerId === playerId) effect = item;
   }
   if (effect?.kind !== "emote" || now < effect.startedAt || now >= effect.endsAt) return;
-  return { key: effect.key, elapsed: (now - effect.startedAt) / 1000 };
+  const seconds = (effect.endsAt - effect.startedAt) / 1000;
+  return { key: effect.key, elapsed: (now - effect.startedAt) / 1000, seconds };
 }
 
 /** Both partners do the same motion at the same time. */

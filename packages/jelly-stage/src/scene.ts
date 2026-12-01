@@ -1,6 +1,6 @@
 /**
  * Renderer, camera and light of the 3D stage. The camera looks at the room from the front and
- * above and moves back until the whole room fits the screen.
+ * above and moves back until the whole room fits the screen (`cameraFit.ts`).
  *
  * @module
  */
@@ -10,7 +10,6 @@ import {
   Color,
   DirectionalLight,
   HemisphereLight,
-  MathUtils,
   PerspectiveCamera,
   Quaternion,
   Scene,
@@ -20,28 +19,16 @@ import {
   type Mesh,
 } from "three";
 
+import type { StageInsets } from "./insets.ts";
+import type { ScreenSize } from "./lens.ts";
 import type { FloorPoint, RoomSize, ScenePoint } from "./world.ts";
 
+import { FAR_PLANE, FIELD_OF_VIEW_DEGREES, fitCamera, listHallPoints } from "./cameraFit.ts";
 import { BACKGROUND_COLOR, createFloor, fitFloor } from "./floor.ts";
-import { findViewCenter, keepHalf, type StageInsets } from "./insets.ts";
-import { bendToLens, type ScreenPoint, type ScreenSize } from "./lens.ts";
-import { calculateCameraDistance, toRoomRect } from "./world.ts";
 
-const FIELD_OF_VIEW_DEGREES = 30;
-/** How steeply the camera looks down on the room. */
-const PITCH_DEGREES = 50;
-/** Leaves a little air around the room. */
-const FRAME_MARGIN = 1.04;
-/** The lens pushes the room outward, so the view widens by up to this factor to keep it whole. */
-const WIDEST_VIEW = 1.8;
-const FIT_STEPS = 12;
-/** Rounding of the fit, in CSS pixels. */
-const FIT_TOLERANCE = 0.5;
+export { projectToScreen } from "./cameraFit.ts";
+
 const NEAR_PLANE = 1;
-const FAR_PLANE = 300;
-/** Heights the camera keeps on screen: heads with signs at the back, names at the front. */
-const SIGN_TOP = 3.2;
-const NAME_REACH = 1.6;
 const SKY_LIGHT = { sky: "#ffffff", ground: "#c7d3e0", intensity: 2.1 };
 /** Same direction as the softbox the jelly shader reflects, so desks and jellies agree. */
 const SUN = { color: "#ffffff", intensity: 1.3, direction: [-0.45, 0.8, 0.45] as const };
@@ -104,22 +91,16 @@ export function createStageScene(): StageScene {
   return { renderer, scene, camera, home: new Vector3(), fitted, floor };
 }
 
-/** Lists the points of a room that must stay on screen. */
-function listFramePoints(room: RoomSize): ScenePoint[] {
-  const rect = toRoomRect(room);
-  const points: ScenePoint[] = [];
-  for (const x of [rect.minX, rect.maxX]) {
-    points.push(
-      { x, y: 0, z: rect.minZ },
-      { x, y: SIGN_TOP, z: rect.minZ },
-      { x, y: 0, z: rect.maxZ + NAME_REACH },
-    );
-  }
-  return points;
-}
-
-/** Fits renderer, floor and camera to a screen and a room. The camera sees the whole room. */
-export function resizeStageScene(stage: StageScene, screen: StageScreen, room: RoomSize): void {
+/**
+ * Fits renderer, floor and camera to a screen and a room. The camera keeps `points` on screen, by
+ * default those of a hall of that size.
+ */
+export function resizeStageScene(
+  stage: StageScene,
+  screen: StageScreen,
+  room: RoomSize,
+  points: ScenePoint[] = listHallPoints(room),
+): void {
   const { renderer, camera } = stage;
   const { size, pixelRatio } = screen;
   // The lens copies the picture into a texture, so it may not outgrow the largest one of the GPU.
@@ -127,96 +108,15 @@ export function resizeStageScene(stage: StageScene, screen: StageScreen, room: R
   renderer.setPixelRatio(Math.min(pixelRatio, largest));
   renderer.setSize(size.width, size.height, false);
   fitFloor(stage.floor, room);
-  camera.aspect = size.width / Math.max(1, size.height);
-  const pitch = MathUtils.degToRad(PITCH_DEGREES);
-  const view = {
-    fov: MathUtils.degToRad(FIELD_OF_VIEW_DEGREES),
-    pitch,
-    aspect: camera.aspect,
-    margin: FRAME_MARGIN,
-  };
-  // The room lies around the origin.
-  const target = { x: 0, y: 0, z: 0 };
-  const points = listFramePoints(room);
-  const distance = calculateCameraDistance(points, target, view);
-  camera.position.set(
-    target.x,
-    target.y + Math.sin(pitch) * distance,
-    target.z + Math.cos(pitch) * distance,
-  );
-  camera.lookAt(target.x, target.y, target.z);
-  stage.home.copy(camera.position);
   // The fit measures the whole room, the next frame zooms in again.
-  camera.zoom = 1;
-  // Nothing of the room lies farther away than its diagonal behind the target.
-  camera.far = Math.max(FAR_PLANE, distance + Math.hypot(room.width, room.depth));
-  fitThroughLens(camera, screen, points);
+  fitCamera(camera, screen, points);
+  stage.home.copy(camera.position);
   stage.fitted = {
     fov: camera.fov,
     quaternion: camera.quaternion.clone(),
     view: camera.view && { ...camera.view },
-    target,
+    target: { x: 0, y: 0, z: 0 },
   };
-}
-
-/**
- * Widens the view until the room stays on screen after the lens bends it. Widening also moves the
- * room toward the middle, so the smallest widening that fits is searched step by step.
- */
-function fitThroughLens(camera: PerspectiveCamera, screen: StageScreen, points: ScenePoint[]) {
-  const { size, lensStrength } = screen;
-  const insets = keepHalf(size, screen.insets);
-  const middleY = findViewCenter(size, insets).y;
-  const halfHeight = (size.height - insets.top - insets.bottom) / 2;
-  const tangent = Math.tan(MathUtils.degToRad(FIELD_OF_VIEW_DEGREES) / 2);
-  const fits = (widening: number) => {
-    camera.fov = MathUtils.radToDeg(2 * Math.atan(tangent * widening));
-    centerVertically(camera, { size, insets }, points);
-    return points.every((point) => {
-      const bent = bendToLens(projectToScreen(camera, point, size), size, lensStrength);
-      const reachX = Math.abs(bent.x - size.width / 2) - size.width / 2 / FRAME_MARGIN;
-      const reachY = Math.abs(bent.y - middleY) - halfHeight / FRAME_MARGIN;
-      return Math.max(reachX, reachY) <= FIT_TOLERANCE;
-    });
-  };
-  if (fits(1)) {
-    return;
-  }
-  let narrowest = 1;
-  let widest = WIDEST_VIEW;
-  for (let step = 0; step < FIT_STEPS; step++) {
-    const widening = (narrowest + widest) / 2;
-    if (fits(widening)) {
-      widest = widening;
-    } else {
-      narrowest = widening;
-    }
-  }
-  fits(widest);
-}
-
-/**
- * Shifts the picture up or down so the room sits in the middle of what the page leaves free.
- * Perspective makes the back of the room smaller, so the fitted room would otherwise leave more
- * space above it than below.
- */
-function centerVertically(
-  camera: PerspectiveCamera,
-  { size, insets }: Pick<StageScreen, "size" | "insets">,
-  points: ScenePoint[],
-) {
-  camera.clearViewOffset();
-  camera.updateMatrixWorld();
-  const heights = points.map((point) => new Vector3(point.x, point.y, point.z).project(camera).y);
-  const middle = (Math.max(...heights) + Math.min(...heights)) / 2;
-  camera.setViewOffset(
-    size.width,
-    size.height,
-    0,
-    (-middle * size.height) / 2 + (insets.bottom - insets.top) / 2,
-    size.width,
-    size.height,
-  );
 }
 
 /** Returns where the camera stands, seen from above. Idle jellies look there. */
@@ -231,17 +131,4 @@ export function findViewer(camera: PerspectiveCamera): FloorPoint {
 export function isInFront(camera: PerspectiveCamera, point: ScenePoint): boolean {
   const local = new Vector3(point.x, point.y, point.z).applyMatrix4(camera.matrixWorldInverse);
   return local.z < -camera.near;
-}
-
-/** Projects a point of the scene onto the screen. */
-export function projectToScreen(
-  camera: PerspectiveCamera,
-  point: ScenePoint,
-  size: ScreenSize,
-): ScreenPoint {
-  const projected = new Vector3(point.x, point.y, point.z).project(camera);
-  return {
-    x: ((projected.x + 1) / 2) * size.width,
-    y: ((1 - projected.y) / 2) * size.height,
-  };
 }

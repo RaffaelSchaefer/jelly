@@ -27,7 +27,7 @@ function createSource(newsCamera: NewsCameraMode = "auto") {
   };
   return {
     stage: { camera, home: camera.position.clone(), fitted },
-    hall: { size: ROOM },
+    readRoom: () => ({ room: ROOM }),
     canvas: CANVAS,
     lens: { strength: 0.55 },
     readInsets: () => ({ top: 0, bottom: 60 }),
