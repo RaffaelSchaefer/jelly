@@ -5,16 +5,24 @@ import type { FloorPoint } from "./world.ts";
 
 import { JELLY_TALL } from "./homePaths.ts";
 import { readMaterialKey } from "./livingRoomLayout.ts";
-import { listObjectPoints, PIECES, type Vec3 } from "./livingRoomModel.fixture.ts";
+import { listObjectPoints, WINTER_ROOM, type Vec3 } from "./livingRoomModel.fixture.ts";
 import {
   ARCADE_SCREEN,
   HOME_CORE,
   HOME_PLACES,
+  isPlaceOpen,
+  listHomePlaces,
   ROOM_PLACES,
   type HomePlaceKey,
   type PlaceBox,
 } from "./livingRoomPlaces.ts";
-import { containsPoint } from "./zones.ts";
+import { containsPoint, toLocalPoint, toRoomPoint } from "./zones.ts";
+
+/**
+ * Every place of the room in winter, the tree of December among them. Its decorations stand then,
+ * so the checks run against the room and its decorations together: they must block no way.
+ */
+const PLACES = listHomePlaces(true);
 
 /** Half the width of a jelly, a little less than its body, as a walking jelly brushes past things. */
 const BODY = 0.7;
@@ -24,6 +32,11 @@ const CORE_BODY = 0.85;
 const NOT_IN_THE_WAY = ["floor", "rug", "rug_rim", "wall", "trim", "ink"];
 /** Things lower than this, such as pizza boxes, cans and cables, it steps over. */
 const LOWEST_OBSTACLE = 0.3;
+/**
+ * The stockings of December hang from the front of the TV sideboard, a little nearer to the open
+ * middle than a jelly is wide, but above the feet of a jelly walking past.
+ */
+const HANGING = ["stocking_"];
 
 /** Where each place looks, by the objects it looks at. */
 const LOOKS: Record<HomePlaceKey, string[]> = {
@@ -35,6 +48,7 @@ const LOOKS: Record<HomePlaceKey, string[]> = {
   window: ["window_sky"],
   lamp: ["lamp_pole"],
   plush: ["lounge_plush_body"],
+  tree: ["tree_body", "tree_body.001", "tree_body.002", "tree_body.003", "tree_body.004"],
 };
 
 /** What a click on each place must hit: the furniture as the camera sees it. */
@@ -47,6 +61,14 @@ const PICKED: Record<HomePlaceKey, string[]> = {
   window: ["window_sky", "couch_seat", "couch_cushion"],
   lamp: ["lamp_foot", "lamp_pole", "lamp_shade"],
   plush: ["lounge_plush_body", "lounge_plush_head", "couch_seat.001"],
+  tree: [
+    ...LOOKS.tree,
+    "tree_star",
+    ...Array.from({ length: 16 }, (_, index) =>
+      index === 0 ? "tree_bulb" : `tree_bulb.${String(index).padStart(3, "0")}`,
+    ),
+    ...["blue", "gold", "lilac", "peach", "rose"].map((color) => `winter_baubles_${color}`),
+  ],
 };
 
 /** Returns the middle of the box around points, on the floor. */
@@ -95,8 +117,8 @@ function measureGap(hull: FloorPoint[], point: FloorPoint): number {
 }
 
 /** The furniture a jelly could bump into: each object's hull up to the jelly's height. */
-const OBSTACLES = [...new Set(PIECES.map((piece) => piece.object))].flatMap((object) => {
-  const pieces = PIECES.filter((piece) => piece.object === object);
+const OBSTACLES = [...new Set(WINTER_ROOM.map((piece) => piece.object))].flatMap((object) => {
+  const pieces = WINTER_ROOM.filter((piece) => piece.object === object);
   const isAside = pieces.every((piece) => NOT_IN_THE_WAY.includes(readMaterialKey(piece.material)));
   const points = pieces.flatMap((piece) => piece.points).filter(([, y]) => y < JELLY_TALL);
   const isLow = points.every(([, y]) => y < LOWEST_OBSTACLE);
@@ -114,7 +136,7 @@ function findNearest(point: FloorPoint): { object: string; gap: number } {
 }
 
 test("every place names an object of the model, and seats sink a little into theirs", () => {
-  for (const place of HOME_PLACES) {
+  for (const place of PLACES) {
     const { object, spot } = ROOM_PLACES[place];
     const points = listObjectPoints(object);
     assert.ok(points.length > 0, `no object ${object} for ${place}`);
@@ -130,7 +152,7 @@ test("every place names an object of the model, and seats sink a little into the
 });
 
 test("the marker of a place lies over its spot, on the cushion it sinks into or on the floor", () => {
-  for (const place of HOME_PLACES) {
+  for (const place of PLACES) {
     const { object, spot, mark } = ROOM_PLACES[place];
     assert.ok(Math.hypot(mark.x - spot.x, mark.z - spot.z) < 1e-9, `${place} marks another spot`);
     if (spot.y === 0) {
@@ -151,7 +173,7 @@ test("the marker of a place lies over its spot, on the cushion it sinks into or 
 });
 
 test("every place looks at what it is about: the TV, the monitors, the window, the lamp", () => {
-  for (const place of HOME_PLACES) {
+  for (const place of PLACES) {
     const middle = findMiddle(LOOKS[place].flatMap((name) => listObjectPoints(name)));
     const { look } = ROOM_PLACES[place];
     assert.ok(Math.hypot(look.x - middle.x, look.z - middle.z) < 0.1, `${place} looks beside it`);
@@ -159,7 +181,7 @@ test("every place looks at what it is about: the TV, the monitors, the window, t
 });
 
 test("the way from a door to its place is free, and a jelly fits where it stands", () => {
-  for (const place of HOME_PLACES) {
+  for (const place of PLACES) {
     const { door, approach, spot } = ROOM_PLACES[place];
     for (let share = 0; share <= 1; share += 0.1) {
       const point = {
@@ -176,6 +198,7 @@ test("the way from a door to its place is free, and a jelly fits where it stands
 test("nothing stands in the open middle of the room or nearer to it than a jelly is wide", () => {
   const { minX, maxX, minZ, maxZ } = HOME_CORE;
   for (const { object, hull } of OBSTACLES) {
+    if (HANGING.some((prefix) => object.startsWith(prefix))) continue;
     for (const point of hull) {
       const dx = Math.max(minX - point.x, 0, point.x - maxX);
       const dz = Math.max(minZ - point.z, 0, point.z - maxZ);
@@ -191,7 +214,7 @@ function isInBox(box: PlaceBox, [x, y, z]: Vec3, slack: number): boolean {
 }
 
 test("a click on a piece of furniture finds its place: the boxes hold the furniture", () => {
-  for (const place of HOME_PLACES) {
+  for (const place of PLACES) {
     const { boxes } = ROOM_PLACES[place];
     for (const name of PICKED[place]) {
       const points = listObjectPoints(name);
@@ -200,6 +223,54 @@ test("a click on a piece of furniture finds its place: the boxes hold the furnit
       assert.equal(outside.length, 0, `${name} pokes out of the boxes of ${place}`);
     }
   }
+});
+
+/** Returns the corners of a box on the floor. */
+function listCorners(box: PlaceBox): FloorPoint[] {
+  const halfX = box.width / 2;
+  const halfZ = box.depth / 2;
+  return [
+    { x: -halfX, z: -halfZ },
+    { x: halfX, z: -halfZ },
+    { x: halfX, z: halfZ },
+    { x: -halfX, z: halfZ },
+  ].map((corner) => toRoomPoint(corner, box));
+}
+
+/** Reports whether all corners of `other` lie beyond one side of `box`, on the floor. */
+function isParted(box: PlaceBox, other: PlaceBox): boolean {
+  const local = listCorners(other).map((corner) => toLocalPoint(corner, box));
+  const halfX = box.width / 2;
+  const halfZ = box.depth / 2;
+  return (
+    local.every(({ x }) => x >= halfX) ||
+    local.every(({ x }) => x <= -halfX) ||
+    local.every(({ z }) => z >= halfZ) ||
+    local.every(({ z }) => z <= -halfZ)
+  );
+}
+
+/** Reports whether two boxes share floor and height: no side of either one parts them. */
+function overlaps(first: PlaceBox, second: PlaceBox): boolean {
+  if (first.high <= second.low || second.high <= first.low) return false;
+  return !isParted(first, second) && !isParted(second, first);
+}
+
+test("the box of the tree overlaps no other place, so a click finds one of them only", () => {
+  for (const place of HOME_PLACES) {
+    for (const box of ROOM_PLACES[place].boxes) {
+      for (const tree of ROOM_PLACES.tree.boxes) {
+        assert.ok(!overlaps(tree, box), `the boxes of the tree and ${place} overlap`);
+      }
+    }
+  }
+});
+
+test("the tree of December is a place in winter only, after the eight of the year", () => {
+  assert.deepEqual(listHomePlaces(false), HOME_PLACES);
+  assert.deepEqual(listHomePlaces(true), [...HOME_PLACES, "tree"]);
+  assert.ok(!isPlaceOpen("tree", false));
+  assert.ok(isPlaceOpen("tree", true) && isPlaceOpen("couch", false));
 });
 
 test("the screen of the arcade is where the model has it", () => {

@@ -50,18 +50,32 @@ export const UNIQUE_PICTURES = [
   "atlas_lounge",
   "atlas_corner",
 ] as const;
+/**
+ * Pictures of the decorations of December (`livingRoomWinter.glb`), from 0 to 1 like the unique
+ * ones. They load with the decorations only, from `livingRoomWinterPictureData.ts`.
+ */
+export const WINTER_PICTURES = ["atlas_winter"] as const;
 
 /** The key of a picture in `art/living-room`. */
-export type RoomPicture = (typeof TILING_PICTURES)[number] | (typeof UNIQUE_PICTURES)[number];
+export type RoomPicture =
+  | (typeof TILING_PICTURES)[number]
+  | (typeof UNIQUE_PICTURES)[number]
+  | (typeof WINTER_PICTURES)[number];
 
-/** Every picture the room can show. A picture without its file is simply not there. */
+/**
+ * Every picture the room shows all year, in `livingRoomPictureData.ts`. A picture without its file is
+ * simply not there.
+ */
 export const ROOM_PICTURES: readonly RoomPicture[] = [...TILING_PICTURES, ...UNIQUE_PICTURES];
 
 /** The screens that play something of their own, the night sky behind the window among them. */
 export type RoomScreen = "tv" | "monitor" | "arcade" | "sky";
 
-/** How a self-lit part moves. Parts without one glow steadily in their color. */
-export type GlowMotion = "twinkle" | "breathe" | "flow";
+/**
+ * How a self-lit part moves. Parts without one glow steadily in their color. `sparkle` twinkles like
+ * `twinkle` on a clock of its own, which runs faster while the resident sits at the tree.
+ */
+export type GlowMotion = "twinkle" | "sparkle" | "breathe" | "flow";
 
 /** How a material of the room is drawn. */
 export type RoomLook =
@@ -79,12 +93,25 @@ export type RoomLook =
  */
 const MOTION_BY_OBJECT: [string, GlowMotion][] = [
   ["garland_bulb", "twinkle"],
+  ["tree_bulb", "sparkle"],
   ["lamp_shade", "breathe"],
   ["pc_fan", "flow"],
 ];
 
 /** The objects the motions are known by. */
 export const MOVING_OBJECTS = MOTION_BY_OBJECT.map(([prefix]) => prefix);
+
+/**
+ * The colors of Christmas every twinkling bulb takes in winter instead of the color of its material:
+ * red, green, gold and warm white, in sRGB. They are saturated, because a lit bulb shines almost
+ * white (`roomGlow.frag.glsl`).
+ */
+export const WINTER_BULB_COLORS = ["#ff1f3d", "#12d957", "#ffd23f", "#ffe9c2"] as const;
+
+/** Returns the winter color of the twinkling bulb with this number in its batch, taking turns. */
+export function pickWinterBulb(index: number): string {
+  return WINTER_BULB_COLORS[index % WINTER_BULB_COLORS.length] ?? WINTER_BULB_COLORS[0];
+}
 
 const SCREENS: Record<string, RoomScreen> = {
   screen_tv: "tv",
@@ -101,7 +128,7 @@ export function readMaterialKey(name: string): string {
 /** Returns the picture of a material key: its own, or the fabric for every tinted fabric. */
 export function findPicture(key: string): RoomPicture | null {
   if (key.startsWith("fabric_")) return "fabric";
-  return ROOM_PICTURES.find((picture) => picture === key) ?? null;
+  return [...ROOM_PICTURES, ...WINTER_PICTURES].find((picture) => picture === key) ?? null;
 }
 
 /** Reports whether a material lies flat on the floor: the floor itself and every part of the rug. */
@@ -147,6 +174,12 @@ const PLUSH: RoomFinish = { gloss: 0, fluff: 1 };
  */
 export const FINISH_BY_OBJECT: readonly (readonly [string, RoomFinish])[] = [
   ["beanbag", PLUSH],
+  // In winter: the rims of the stockings and all of the Santa hat on the plush jelly (`plush_`)
+  // are plush, the baubles of the tree glossy glass.
+  ["stocking_0.001", PLUSH],
+  ["stocking_1.001", PLUSH],
+  ["stocking_2.001", PLUSH],
+  ["winter_baubles_", GLOSS],
   ["pillow_", PLUSH],
   ["throw", PLUSH],
   ["plush_", PLUSH],
@@ -214,6 +247,8 @@ export const LIGHT_OBJECTS = {
   curtains: ["curtain_l", "curtain_r"],
   /** The LED frame around the TV, which lights the wall around it in its colors. */
   tvLeds: "tv_led",
+  /** In winter the star on top of the tree, a warm golden pool on the wall and the gifts. */
+  star: "tree_star",
 } as const;
 
 /** Reports whether an object is the one named, or a copy of it such as `curtain_l.001`. */
@@ -222,7 +257,7 @@ export function isObjectNamed(objectName: string, name: string): boolean {
 }
 
 /** Self-lit things that are solid objects, so they still get an ink outline. */
-export const INKED_GLOWS = ["corner_can_", "lamp_shade"] as const;
+export const INKED_GLOWS = ["corner_can_", "lamp_shade", "tree_star"] as const;
 
 /** Reports whether a self-lit object gets an ink outline, by the name of its object. */
 export function isInkedGlow(objectName: string): boolean {

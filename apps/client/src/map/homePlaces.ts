@@ -49,6 +49,11 @@ const PLACE_TEXTS: Record<HomePlaceKey, PlaceText> = {
     where: "Beim Plüsch-Jelly",
     going: "{name} kuschelt mit dem Plüsch-Jelly.",
   },
+  // Nur im Dezember, solange der Baum steht.
+  tree: {
+    where: "Am Weihnachtsbaum",
+    going: "{name} setzt sich vor den Weihnachtsbaum und staunt.",
+  },
 };
 
 /** Was die Leiste ohne Platz sagt, wie in der Halle „Am Platz“. */

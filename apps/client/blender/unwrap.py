@@ -25,7 +25,7 @@ TEXTURED = {
     "bandana", "bat-wings", "beanie", "bell-collar", "bfg", "cat-ears", "cat-paws", "cat-tail", "chicken", "crown",
     "cyber-cat-ears", "fairy-wings", "golden-cup", "goose", "headset", "headset-neutral", "hollow-helmet", "hood",
     "kite-shield", "kitten", "knit-scarf", "long-schnoerbi", "mini-backpack", "nail-sword", "nasal-helmet", "octopus",
-    "ogre-ears", "party-hat", "schnoerbi-mask", "snail-shell", "sprout", "wizard-hat", "yarn-ball",
+    "ogre-ears", "party-hat", "santa-hat", "schnoerbi-mask", "snail-shell", "sprout", "wizard-hat", "yarn-ball",
 }
 # `margin` is the gap between islands: 4 texels of a 512 px picture, so mipmaps and the dilation of
 # the export have room. Faces within `angle` of each other share a patch.

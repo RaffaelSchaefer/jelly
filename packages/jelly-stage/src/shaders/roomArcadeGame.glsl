@@ -4,7 +4,9 @@
 // the game (arcadeGame.ts, written by livingRoomArcade.ts), nothing from the clock, so the game moves
 // also with reduced motion. Only blinking text and twinkling stars follow uLively. What the game
 // shares with arcadeCourse.ts comes in as defines: THING_SLOTS, STAR_SLOTS and THING_HEIGHTS, so a
-// leftover is drawn exactly as tall as it blocks.
+// leftover is drawn exactly as tall as it blocks. In winter (WINTER) snow lies beside the road and
+// flakes fall over the night, only for the look: they stand still with reduced motion and never touch
+// the game.
 
 // Phase (0 nobody plays, 1 a run, 2 a run ended), seconds in it, points, best points.
 uniform vec4 uGame;
@@ -124,6 +126,9 @@ vec3 paintRoad(vec2 cell, float way) {
   float side = abs(cell.x + 0.5 - SCREEN_MIDDLE) / scale;
   float stripe = step(0.5, fract((ahead + way) / 12.0));
   vec3 ground = mix(uBase * 0.45, uColors[0] * 0.22, 0.35 + 0.12 * stripe);
+  #ifdef WINTER
+  ground = mix(vec3(0.42, 0.46, 0.78), vec3(0.52, 0.56, 0.86), stripe);
+  #endif
   if (side > ROAD_HALF + 1.0) return ground;
   if (side > ROAD_HALF - 1.0) return mix(uColors[0], vec3(1.0), 0.2) * 0.8;
   vec3 road = mix(uBase * 0.4, vec3(0.12, 0.1, 0.22), 0.5);
@@ -267,6 +272,21 @@ vec3 paintScoreBar(vec3 color, vec2 cell) {
   return !isOver && cell == vec2(19.0, 26.0) ? WARM : color;
 }
 
+#ifdef WINTER
+// The flakes stand here with reduced motion.
+const float STILL_SNOW = 4.0;
+
+// Snow falling over the world in two depths: slow dim flakes behind, quicker bright ones in front,
+// a pixel each. Returns how bright a flake is at a cell, 0 beside them.
+float findSnow(vec2 cell) {
+  float time = mix(STILL_SNOW, uTime, uLively);
+  float sway = floor(1.5 * sin(time * 0.8 + cell.y * 0.35));
+  float far = step(0.975, hash(vec2(cell.x, cell.y + floor(time * 3.0)) + 11.0));
+  float near = step(0.985, hash(vec2(cell.x + sway, cell.y + floor(time * 6.0)) + 23.0));
+  return max(far * 0.55, near);
+}
+#endif
+
 // The world of a run: night, road, lamps, house, leftovers, stars and the runner, nearest in front.
 vec3 paintRun(vec2 cell) {
   float way = uRun.y;
@@ -277,6 +297,9 @@ vec3 paintRun(vec2 cell) {
   paintThings(color, nearest, cell);
   paintStars(color, nearest, cell);
   paintRunner(color, nearest, cell);
+  #ifdef WINTER
+  color = mix(color, vec3(0.95, 0.97, 1.0), findSnow(cell));
+  #endif
   return color;
 }
 

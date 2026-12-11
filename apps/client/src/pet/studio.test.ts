@@ -38,6 +38,7 @@ describe("studio regions", () => {
       "headset",
       "headset-neutral",
       "beanie",
+      "santa-hat",
     ]);
     expect(items("kopf")[0]).toMatchObject({ name: "Nichts", state: "equipped" });
     expect(items("gesicht")).toEqual([

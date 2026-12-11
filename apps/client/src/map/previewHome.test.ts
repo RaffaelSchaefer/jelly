@@ -1,6 +1,12 @@
 import { expect, it } from "vitest";
 
-import { isLanRunningAt, LAN_ENDS, previewPlaceOf, previewStartsGame } from "./previewHome";
+import {
+  isLanRunningAt,
+  LAN_ENDS,
+  previewPlaceOf,
+  previewStartsGame,
+  previewWinter,
+} from "./previewHome";
 
 it("zeigt mit #home nie eine LAN, ohne Hash immer", () => {
   for (const elapsed of [0, 5_000, 60_000]) {
@@ -35,4 +41,16 @@ it("schickt mit #home-spiel das Jelly an den Automaten und startet dort ein Spie
   expect(previewStartsGame("#home-spiel")).toBe(true);
   expect(previewStartsGame("#home-automat")).toBe(false);
   expect(previewStartsGame("#home")).toBe(false);
+});
+
+it("erzwingt den Winter mit #home-winter und ?winter=1, ?winter=0 schaltet ihn ab", () => {
+  expect(isLanRunningAt("#home-winter", 0)).toBe(false);
+  expect(previewPlaceOf("#home-winter")).toBeNull();
+  expect(previewWinter("#home-winter", "")).toBe(true);
+  expect(previewWinter("#home-couch", "?winter=1")).toBe(true);
+  expect(previewWinter("#home-winter", "?winter=0")).toBe(false);
+  expect(previewWinter("#home-baum", "")).toBe(true);
+  expect(previewPlaceOf("#home-baum")).toBe("tree");
+  expect(previewWinter("#home", "")).toBeNull();
+  expect(previewWinter("#home", "?winter=ja")).toBeNull();
 });

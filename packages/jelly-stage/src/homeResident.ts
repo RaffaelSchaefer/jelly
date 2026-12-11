@@ -10,7 +10,7 @@
 import { EMOTE_GLYPHS } from "@jelly/scene/emotes";
 
 import type { StageEffect } from "./effects.ts";
-import type { HomeGoal, HomeTurn, HomeWish, LifeClock } from "./homeLife.ts";
+import type { HomeGoal, HomeTurn, HomeWish, LifeClock, LifeMode } from "./homeLife.ts";
 import type { LivingRoomScene } from "./livingRoom.ts";
 import type { NewsGaze } from "./newsShots.ts";
 import type { PerchPose } from "./stacking.ts";
@@ -20,10 +20,11 @@ import { LIFE, makeWish, planTurn } from "./homeLife.ts";
 import { createMoment, readMoment, type HomeBeat, type HomeMoment } from "./homeMoment.ts";
 import { JELLY_TALL } from "./homePaths.ts";
 import { createHomeSeat, stepHomeSeat, type HomeSeat, type SeatClock } from "./homeSeat.ts";
+import { isPlaceOpen } from "./livingRoomPlaces.ts";
 
 /**
  * What a leg was planned for. A leg changes only at a new stretch of the resident's life, with a new
- * wish, when a wish sets off after a hop, or when motion is reduced or no longer.
+ * wish, when a wish sets off after a hop, when motion is reduced or no longer, or with the season.
  */
 interface Planned {
   playerId: number;
@@ -31,6 +32,7 @@ interface Planned {
   wish: HomeWish | null;
   isSetOff: boolean;
   reducedMotion: boolean;
+  winter: boolean;
 }
 
 /** What the stage keeps of the resident between frames. */
@@ -73,7 +75,14 @@ export function createResident(): Resident {
   return {
     wish: null,
     turn: null,
-    planned: { playerId: -1, stretch: -1, wish: null, isSetOff: false, reducedMotion: false },
+    planned: {
+      playerId: -1,
+      stretch: -1,
+      wish: null,
+      isSetOff: false,
+      reducedMotion: false,
+      winter: false,
+    },
     moves: new Map(),
     moment: createMoment(),
     beat: { key: "wave", startedAt: 0, seconds: 0 },
@@ -91,6 +100,15 @@ export function forgetResident(resident: Resident): void {
 }
 
 /**
+ * Forgets the resident when it heads for or stays at a place the season has closed, like the tree
+ * after December, wished for or on its own. Everything else outlives the season, a game included.
+ */
+export function forgetClosedPlace(resident: Resident, winter: boolean): void {
+  const stay = resident.turn?.leg.to;
+  if (stay && "place" in stay && !isPlaceOpen(stay.place, winter)) forgetResident(resident);
+}
+
+/**
  * Returns the walk of the resident at a time in milliseconds. Builds it again only when its leg
  * changes, so a frame allocates nothing for it.
  */
@@ -98,9 +116,11 @@ export function planResident(
   resident: Resident,
   playerId: number,
   time: number,
-  reducedMotion: boolean,
+  mode: LifeMode,
 ): ReadonlyMap<number, StageMove> {
   const { wish, planned } = resident;
+  const { reducedMotion } = mode;
+  const winter = mode.winter === true;
   const stretch = Math.floor(time / LIFE.stretchMs);
   const isSetOff = !wish || time >= wish.at;
   const isSame =
@@ -108,10 +128,11 @@ export function planResident(
     planned.stretch === stretch &&
     planned.wish === wish &&
     planned.isSetOff === isSetOff &&
-    planned.reducedMotion === reducedMotion;
+    planned.reducedMotion === reducedMotion &&
+    planned.winter === winter;
   if (isSame) return resident.moves;
-  Object.assign(planned, { playerId, stretch, wish, isSetOff, reducedMotion });
-  const turn = planTurn(playerId, wish, time, reducedMotion);
+  Object.assign(planned, { playerId, stretch, wish, isSetOff, reducedMotion, winter });
+  const turn = planTurn(playerId, wish, time, mode);
   if (turn.key !== resident.turn?.key || turn.leg.move.player_id !== playerId) {
     resident.turn = turn;
     resident.moves.clear();

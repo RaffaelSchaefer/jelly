@@ -177,7 +177,11 @@ function beginSession(home: HomeStage, frame: ArcadeFrame): void {
   // A hop of an earlier session is over: it must not come again on the first frame.
   home.arcade.cue.kickAt = Number.NEGATIVE_INFINITY;
   frame.camera.showScreen(true);
-  const clock = { time: frame.now, reducedMotion: frame.reducedMotion };
+  const clock = {
+    time: frame.now,
+    reducedMotion: frame.reducedMotion,
+    winter: home.home?.winter === true,
+  };
   sendResident(home.resident, frame.playerId, { place: "arcade" }, clock);
 }
 

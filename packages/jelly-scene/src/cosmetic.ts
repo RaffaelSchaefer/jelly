@@ -61,6 +61,7 @@ import ogreEars from "./cosmetics/ogre-ears.glb?url&inline";
 import partyHat from "./cosmetics/party-hat.glb?url&inline";
 import piercings from "./cosmetics/piercings.glb?url&inline";
 import pixelGlasses from "./cosmetics/pixel-glasses.glb?url&inline";
+import santaHat from "./cosmetics/santa-hat.glb?url&inline";
 import schnoerbiMask from "./cosmetics/schnoerbi-mask.glb?url&inline";
 import snailShell from "./cosmetics/snail-shell.glb?url&inline";
 import sprout from "./cosmetics/sprout.glb?url&inline";
@@ -111,6 +112,7 @@ export const COSMETIC_MODELS: Readonly<Record<string, string>> = {
   "party-hat": partyHat,
   piercings,
   "pixel-glasses": pixelGlasses,
+  "santa-hat": santaHat,
   "schnoerbi-mask": schnoerbiMask,
   "snail-shell": snailShell,
   sprout,

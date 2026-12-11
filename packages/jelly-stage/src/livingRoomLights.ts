@@ -20,8 +20,13 @@ import { isObjectNamed, LIGHT_OBJECTS, LIVING_ROOM } from "./livingRoomLayout.ts
 import { findSeed, readMaterial, readObjectName } from "./livingRoomMerge.ts";
 import { GLOW_COLORS } from "./props.ts";
 
-/** The lights in the order the shader knows them: the lamp breathes and the TV flickers. */
-const LIGHT_ORDER = ["lamp", "tv", "sign", "arcade", "monitor", "monitor", "pc"] as const;
+/**
+ * The lights in the order the shader knows them: the lamp breathes and the TV flickers. The star of
+ * the tree comes last and only with the decorations of December.
+ */
+const LIGHT_ORDER = ["lamp", "tv", "sign", "arcade", "monitor", "monitor", "pc", "star"] as const;
+/** Lights that are left out without their object, so the shader does not loop over them. */
+const SEASONAL: readonly (typeof LIGHT_ORDER)[number][] = ["star"];
 
 /** How far each light reaches, in jelly units, how bright and in what color, linear. */
 const SHINE: Record<(typeof LIGHT_ORDER)[number], { reach: number; color: string; power: number }> =
@@ -32,6 +37,7 @@ const SHINE: Record<(typeof LIGHT_ORDER)[number], { reach: number; color: string
     arcade: { reach: 3, color: "#8d6bff", power: 0.55 },
     monitor: { reach: 2.8, color: "#5fb8ff", power: 0.45 },
     pc: { reach: 2, color: "#b98cff", power: 0.45 },
+    star: { reach: 3.6, color: "#ffc25a", power: 1.1 },
   };
 /** Screens and the sign light the room a little in front of themselves. */
 const LIGHT_FORWARD = 0.7;
@@ -130,6 +136,7 @@ function listLights(model: Object3D): { lights: Vector4[]; colors: Color[] } {
         ? monitors.slice(monitor, ++monitor)
         : findObjects(model, LIGHT_OBJECTS[kind]);
     const box = measure(meshes);
+    if (box.isEmpty() && SEASONAL.includes(kind)) continue;
     const shine = SHINE[kind];
     const at = box.isEmpty() ? new Vector3() : placeLight(box, kind);
     lights.push(new Vector4(at.x, at.y, at.z, box.isEmpty() ? 0 : shine.reach));

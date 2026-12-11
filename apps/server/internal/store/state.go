@@ -104,7 +104,7 @@ func loadState(ctx context.Context, database querier, playerID, now int64) (Play
 	if err != nil {
 		return PlayerState{}, err
 	}
-	state, err := loadAccount(ctx, database, playerID)
+	state, err := loadAccount(ctx, database, playerID, now)
 	if err != nil {
 		return PlayerState{}, err
 	}
@@ -115,7 +115,7 @@ func loadState(ctx context.Context, database querier, playerID, now int64) (Play
 	if err != nil {
 		return PlayerState{}, err
 	}
-	state.Cosmetics, err = loadUnlockedCosmetics(ctx, database, playerID)
+	state.Cosmetics, err = loadUnlockedCosmetics(ctx, database, playerID, now)
 	if err != nil {
 		return PlayerState{}, err
 	}
@@ -135,7 +135,9 @@ func loadState(ctx context.Context, database querier, playerID, now int64) (Play
 }
 
 // loadAccount reads the account row with its lifetime totals.
-func loadAccount(ctx context.Context, database querier, playerID int64) (PlayerState, error) {
+func loadAccount(
+	ctx context.Context, database querier, playerID, now int64,
+) (PlayerState, error) {
 	state := PlayerState{ID: playerID}
 	var hiddenAt sql.NullInt64
 	const selectAccountSQL = `SELECT name, color, hidden_at,
@@ -151,7 +153,7 @@ func loadAccount(ctx context.Context, database querier, playerID int64) (PlayerS
 		return PlayerState{}, fmt.Errorf("load player: %w", err)
 	}
 	state.Hidden = hiddenAt.Valid
-	state.Equipped, err = loadEquipped(ctx, database, playerID)
+	state.Equipped, err = loadEquipped(ctx, database, playerID, now)
 	if err != nil {
 		return PlayerState{}, err
 	}
@@ -231,7 +233,7 @@ func loadActiveTimers(
 
 // loadUnlockedCosmetics applies the cosmetic rules to the history of a player.
 func loadUnlockedCosmetics(
-	ctx context.Context, database querier, playerID int64,
+	ctx context.Context, database querier, playerID, now int64,
 ) ([]string, error) {
 	var currentEvents, totalEvents int
 	const selectUnlockFactsSQL = `SELECT
@@ -258,11 +260,16 @@ func loadUnlockedCosmetics(
 	if err != nil {
 		return nil, err
 	}
+	month, err := findSeasonMonth(now)
+	if err != nil {
+		return nil, err
+	}
 	return rules.ListUnlockedCosmetics(rules.UnlockFacts{
 		CurrentEvents:      currentEvents,
 		TotalEvents:        totalEvents,
 		AwardCosmetics:     awardCosmetics,
 		PurchasedCosmetics: purchased,
+		Month:              month,
 	}), nil
 }
 

@@ -60,6 +60,26 @@ func TestListUnlockedCosmeticsWithPurchases(t *testing.T) {
 	}
 }
 
+func TestListCosmeticsOutOfSeason(t *testing.T) {
+	tests := []struct {
+		name  string
+		month int
+		want  []string
+	}{
+		{"December", 12, []string{}},
+		{"November", 11, []string{"santa-hat"}},
+		{"January", 1, []string{"santa-hat"}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := rules.ListCosmeticsOutOfSeason(test.month)
+			if !slices.Equal(got, test.want) {
+				t.Errorf("ListCosmeticsOutOfSeason(%d) = %v, want %v", test.month, got, test.want)
+			}
+		})
+	}
+}
+
 func TestListPermanentShopCosmetics(t *testing.T) {
 	if got, want := len(rules.ListPermanentShopCosmetics()), 32; got != want {
 		t.Errorf("len(ListPermanentShopCosmetics()) = %d, want %d", got, want)

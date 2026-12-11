@@ -6,7 +6,7 @@ Abweichungen, und laufende Server liefern ihn unter `GET /v1/openapi-3.0.json`. 
 Mittesten stehen in [`testdata/contract/rules.json`](../testdata/contract/rules.json). Die Datei kann auch von
 Tests in anderen Sprachen gelesen werden.
 
-Aktuelle Version: **1.41.6**
+Aktuelle Version: **1.48.0**
 
 ## Versionen
 
@@ -27,6 +27,7 @@ Aktuelle Version: **1.41.6**
 
 | Version | Änderung |
 | ------- | -------- |
+| 1.48.0  | Neues Cosmetic `santa-hat` (Weihnachtsmütze, `head`, einfärbbar) mit neuem `unlock: season`: Im Dezember (Europe/Berlin) dürfen alle sie tragen, sonst nicht. Außerhalb der Saison fehlt sie in `cosmetics` und `equipped`, `PUT /cosmetics/equipped` antwortet `409 cosmetic_locked`. Alte Apps behandeln `season` wie `none` |
 | 1.47.1  | Ohne Änderung am Vertrag: Die Bühne der Server-Seite zeigt beim Laden ein hüpfendes Jelly. Die Skripte der Seiten kommen mit gzip und ETag, der Browser behält sie bis zur nächsten Änderung |
 | 1.47.0  | Admin: `POST /admin/api/lans/{id}/players/{player}/reset` und `POST /admin/api/lans/{id}/reset` setzen den Fortschritt eines oder aller Konten einer LAN zurück. Der Vertrag unter `/v1` bleibt gleich, Apps hören `player.updated` |
 | 1.46.0  | Admin: `?relevel=true` an `PATCH` und `PUT /admin/api/lans/{id}/rules` ändert Level-Kurve und `coins_per_level` auch nach dem Start, rechnet die Level neu und zahlt fehlende Level-Münzen |
@@ -242,7 +243,11 @@ höchstens 2000 Termine. Gespeichert bleibt der eine Punkt, `GET /admin/api/lans
 - `server_time` gilt für Countdowns statt der Uhr des Geräts. `food_ready_at` und `drink_ready_at`
   sind 0, wenn noch nichts gemeldet wurde.
 - `cosmetics` sind die Schlüssel, die der Spieler tragen darf. Wie man einen Eintrag bekommt, sagt `unlock` im Katalog:
-  `shop` (mit `price`, gekauft mit `POST /purchases`), `event` (Event-Code), `award` (Preis der Orga) oder `none`. Ein Admin kann jeden Eintrag vergeben.
+  `shop` (mit `price`, gekauft mit `POST /purchases`), `event` (Event-Code), `award` (Preis der Orga), `season` oder `none`. Ein Admin kann jeden Eintrag vergeben.
+- `season` gilt nur in seiner Saison, `santa-hat` im Dezember in Europe/Berlin, auch ohne laufende LAN. Danach fehlt sie in
+  `cosmetics` und in `equipped` von Stand, Profil und Bühne. Die gespeicherte Wahl bleibt und ist im nächsten Dezember
+  wieder da, solange der Platz nicht neu belegt oder geleert wurde. Ein Ereignis zum Monatswechsel gibt es nicht,
+  Apps sehen es beim nächsten Laden. Als Preis der Orga gilt sie das ganze Jahr.
 - Rekord-Achievements wie Marathon tragen zusätzlich `best` und `record_unit`.
 
 ## Anmeldung

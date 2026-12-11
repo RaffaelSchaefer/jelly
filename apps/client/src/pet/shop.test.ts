@@ -122,6 +122,7 @@ describe("shopItems", () => {
     const items = shopItems(PREVIEW_CATALOG, PREVIEW_ME);
     const ids = items.map((item) => item.cosmetic.id);
     expect(ids).not.toContain("party-hat");
+    expect(ids).not.toContain("santa-hat");
     expect(ids).not.toContain("golden-cup");
     expect(items.filter((item) => item.perLan).map((item) => item.cosmetic.id)).toEqual(["crown"]);
   });

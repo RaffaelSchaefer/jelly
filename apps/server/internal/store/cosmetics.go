@@ -3,8 +3,10 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/RaffaelSchaefer/jelly/apps/server/internal/rules"
 )
@@ -35,7 +37,7 @@ func (store *Store) EquipCosmetic(
 	}
 	var state PlayerState
 	err = store.runInTransaction(ctx, func(transaction *sql.Tx) error {
-		workErr := writeCosmeticChoice(ctx, transaction, playerID, choice)
+		workErr := writeCosmeticChoice(ctx, transaction, playerID, choice, now)
 		if workErr != nil {
 			return workErr
 		}
@@ -54,12 +56,12 @@ func (store *Store) EquipCosmetic(
 
 // writeCosmeticChoice checks the unlock and writes the slot.
 func writeCosmeticChoice(
-	ctx context.Context, transaction *sql.Tx, playerID int64, choice CosmeticChoice,
+	ctx context.Context, transaction *sql.Tx, playerID int64, choice CosmeticChoice, now int64,
 ) error {
 	if choice.Key == "" {
 		return clearCosmeticSlot(ctx, transaction, playerID, choice.Slot)
 	}
-	unlocked, err := loadUnlockedCosmetics(ctx, transaction, playerID)
+	unlocked, err := loadUnlockedCosmetics(ctx, transaction, playerID, now)
 	if err != nil {
 		return err
 	}
@@ -94,11 +96,11 @@ func clearCosmeticSlot(
 func removeLockedCosmetics(
 	ctx context.Context, transaction *sql.Tx, playerID, now int64,
 ) error {
-	equipped, err := loadEquipped(ctx, transaction, playerID)
+	equipped, err := loadEquipped(ctx, transaction, playerID, now)
 	if err != nil {
 		return err
 	}
-	unlocked, err := loadUnlockedCosmetics(ctx, transaction, playerID)
+	unlocked, err := loadUnlockedCosmetics(ctx, transaction, playerID, now)
 	if err != nil {
 		return err
 	}
@@ -124,11 +126,15 @@ func removeLockedCosmetics(
 
 // loadEquipped returns what one player chose to wear by slot, without the hat of the wizard.
 func loadEquipped(
-	ctx context.Context, database querier, playerID int64,
+	ctx context.Context, database querier, playerID, now int64,
 ) (map[string]EquippedCosmetic, error) {
-	const selectEquippedSQL = `SELECT player_id, slot, cosmetic_key, color, skin
-		FROM player_cosmetics WHERE player_id = ?`
-	rows, err := database.QueryContext(ctx, selectEquippedSQL, playerID)
+	outOfSeason, err := encodeOutOfSeason(now)
+	if err != nil {
+		return nil, err
+	}
+	const selectEquippedSQL = `SELECT c.player_id, c.slot, c.cosmetic_key, c.color, c.skin
+		FROM player_cosmetics c WHERE c.player_id = ? AND ` + isWornInSeasonSQL
+	rows, err := database.QueryContext(ctx, selectEquippedSQL, playerID, outOfSeason)
 	if err != nil {
 		return nil, fmt.Errorf("load cosmetics: %w", err)
 	}
@@ -148,7 +154,7 @@ func loadEquipped(
 func loadEquippedInLAN(
 	ctx context.Context, database querier, lanID, now int64,
 ) (map[int64]map[string]EquippedCosmetic, error) {
-	equipped, err := loadStoredEquippedInLAN(ctx, database, lanID)
+	equipped, err := loadStoredEquippedInLAN(ctx, database, lanID, now)
 	if err != nil {
 		return nil, err
 	}
@@ -164,18 +170,28 @@ func loadEquippedInLAN(
 
 // loadStoredEquippedInLAN returns what the players of a LAN chose to wear themselves.
 func loadStoredEquippedInLAN(
-	ctx context.Context, database querier, lanID int64,
+	ctx context.Context, database querier, lanID, now int64,
 ) (map[int64]map[string]EquippedCosmetic, error) {
+	outOfSeason, err := encodeOutOfSeason(now)
+	if err != nil {
+		return nil, err
+	}
 	const selectLANEquippedSQL = `SELECT c.player_id, c.slot, c.cosmetic_key, c.color, c.skin
 		FROM player_cosmetics c JOIN lan_entries e ON e.player_id = c.player_id
-		WHERE e.lan_id = ?`
-	rows, err := database.QueryContext(ctx, selectLANEquippedSQL, lanID)
+		WHERE e.lan_id = ? AND ` + isWornInSeasonSQL
+	rows, err := database.QueryContext(ctx, selectLANEquippedSQL, lanID, outOfSeason)
 	if err != nil {
 		return nil, fmt.Errorf("load cosmetics: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	return readEquippedRows(rows)
 }
+
+// isWornInSeasonSQL keeps a worn cosmetic `c` unless it is out of its season, given as a JSON
+// array. An award keeps it on all year. The stored row stays, so it returns in its next season.
+const isWornInSeasonSQL = `(c.cosmetic_key NOT IN (SELECT value FROM json_each(?))
+	OR EXISTS (SELECT 1 FROM awards a
+		WHERE a.player_id = c.player_id AND a.cosmetic_key = c.cosmetic_key))`
 
 // readEquippedRows groups cosmetic rows by player and slot.
 func readEquippedRows(rows *sql.Rows) (map[int64]map[string]EquippedCosmetic, error) {
@@ -197,4 +213,26 @@ func readEquippedRows(rows *sql.Rows) (map[int64]map[string]EquippedCosmetic, er
 		return nil, fmt.Errorf("read cosmetics: %w", err)
 	}
 	return byPlayer, nil
+}
+
+// encodeOutOfSeason returns the seasonal cosmetics that do not count at `now` as a JSON array.
+func encodeOutOfSeason(now int64) (string, error) {
+	month, err := findSeasonMonth(now)
+	if err != nil {
+		return "", err
+	}
+	encoded, err := json.Marshal(rules.ListCosmeticsOutOfSeason(month))
+	if err != nil {
+		return "", fmt.Errorf("encode out of season: %w", err)
+	}
+	return string(encoded), nil
+}
+
+// findSeasonMonth returns the month of `now` in the time zone of seasonal cosmetics.
+func findSeasonMonth(now int64) (int, error) {
+	location, err := time.LoadLocation(rules.SeasonTimeZone)
+	if err != nil {
+		return 0, fmt.Errorf("load season time zone: %w", err)
+	}
+	return int(time.UnixMilli(now).In(location).Month()), nil
 }

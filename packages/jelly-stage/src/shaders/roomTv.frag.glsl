@@ -4,7 +4,8 @@
 // the resident watches from the couch or a beanbag (uPlay, livingRoomReactions.ts). Otherwise the TV
 // waits on its title: the world stands, the jelly waits in the middle under a blinking play sign. In
 // between it switches with a burst of snow. With reduced motion the game stops mid-jump and the sign
-// stays lit.
+// stays lit. In winter (WINTER, roomTvFire.glsl) a fireplace burns in place of the game, and the
+// title is its glowing embers.
 
 uniform float uPlay;
 
@@ -100,7 +101,11 @@ vec3 paintTitle(vec2 cell) {
 void main() {
   vec2 grid = vUv * GRID;
   vec2 cell = floor(grid);
+  #ifdef WINTER
+  vec3 color = paintFire(cell, uPlay);
+  #else
   vec3 color = uPlay > 0.5 ? paintGame(cell) : paintTitle(cell);
+  #endif
   // Switching, the picture breaks up in snow for a moment.
   float snow = 1.0 - abs(2.0 * uPlay - 1.0);
   color = mix(color, vec3(hash(cell + floor(uTime * 24.0))), smoothstep(0.2, 0.8, snow));

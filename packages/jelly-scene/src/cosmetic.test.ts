@@ -156,6 +156,7 @@ const COLORABLE = new Set([
   "kite-shield",
   "octopus",
   "bfg",
+  "santa-hat",
 ]);
 
 describe("Farbe des Trägers", () => {

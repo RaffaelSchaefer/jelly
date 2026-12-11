@@ -40,6 +40,7 @@ MATERIALS = {
     # One painted picture per area on unique UVs, see `ATLASES` in build_living_room.py.
     "atlas_media": ("#ffffff", "atlas_media", 0), "atlas_desk": ("#ffffff", "atlas_desk", 0),
     "atlas_lounge": ("#ffffff", "atlas_lounge", 0), "atlas_corner": ("#ffffff", "atlas_corner", 0),
+    "atlas_winter": ("#ffffff", "atlas_winter", 0),
     # The stage draws on these.
     "screen_tv": ("#1a2f9c", None, 1), "screen_monitor": ("#1a2f9c", None, 1), "screen_arcade": ("#1a2f9c", None, 1),
     "led": ("#23f5dc", None, 1),
@@ -51,6 +52,8 @@ MATERIALS = {
     "leaf": ("#1fae62", None, 0), "card": ("#e2b98a", None, 0), "crust": ("#e0a052", None, 0),
     "screen": ("#1a2f9c", None, 1), "sky": ("#1b2a6b", None, 0.6), "neon_mint": ("#23f5dc", None, 1),
     "neon_lilac": ("#f1a5f3", None, 1), "neon_peach": ("#ffdc8a", None, 1), "neon_rose": ("#ff6fae", None, 1),
+    # Winter (winter.py): the star glows, the rest is painted in its atlas.
+    "neon_gold": ("#ffc94a", None, 1), "pine": ("#23905a", None, 0), "berry": ("#e0393e", None, 0),
 }
 
 # Flat colours the preview shows while a picture does not exist yet. The GLB keeps `MATERIALS`.
