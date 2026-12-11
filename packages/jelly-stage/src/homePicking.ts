@@ -9,7 +9,12 @@
 
 import type { ScenePoint } from "./world.ts";
 
-import { HOME_PLACES, ROOM_PLACES, type HomePlaceKey, type PlaceBox } from "./livingRoomPlaces.ts";
+import {
+  listHomePlaces,
+  ROOM_PLACES,
+  type HomePlaceKey,
+  type PlaceBox,
+} from "./livingRoomPlaces.ts";
 
 /** A ray in the room: where it starts and which way it goes. */
 export interface PickRay {
@@ -57,10 +62,10 @@ export function measureHit(ray: PickRay, box: PlaceBox): number | null {
   return enter <= leave && leave >= 0 ? Math.max(0, enter) : null;
 }
 
-/** Returns the place a ray meets first, null when it meets none. */
-export function pickPlace(ray: PickRay): PlaceHit | null {
+/** Returns the place a ray meets first, null when it meets none. The tree counts in winter only. */
+export function pickPlace(ray: PickRay, winter: boolean): PlaceHit | null {
   let nearest: PlaceHit | null = null;
-  for (const place of HOME_PLACES) {
+  for (const place of listHomePlaces(winter)) {
     for (const box of ROOM_PLACES[place].boxes) {
       const distance = measureHit(ray, box);
       if (distance !== null && (!nearest || distance < nearest.distance)) {

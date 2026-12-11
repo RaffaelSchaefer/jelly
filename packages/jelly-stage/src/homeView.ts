@@ -8,6 +8,7 @@
 
 import type { Color } from "three";
 
+import type { LifeMode } from "./homeLife.ts";
 import type { NewsGaze } from "./newsShots.ts";
 import type { PerchPose } from "./stacking.ts";
 import type { StageGathering, StageMove, StagePlayer, StageStack } from "./types.ts";
@@ -19,7 +20,7 @@ import { BACKGROUND_COLOR } from "./floor.ts";
 import { HOME_BACKGROUND, HOME_ROOM, toHomePlayer, type StageHome } from "./home.ts";
 import { forgetArcade, setArcadeHigh } from "./homeArcade.ts";
 import { fitShownRoom } from "./homeFit.ts";
-import { forgetResident, planResident } from "./homeResident.ts";
+import { forgetClosedPlace, forgetResident, planResident } from "./homeResident.ts";
 import { buildHomeRoom, freeHomeRoom, needsHomeRoom } from "./homeStage.ts";
 import { syncJellies } from "./jellies.ts";
 import { findPositions } from "./moves.ts";
@@ -45,6 +46,8 @@ export interface ShownStage {
 
 /** No walks, for a home without a resident. */
 const NO_MOVES: ReadonlyMap<number, StageMove> = new Map();
+/** How the resident lives in the frame being read, reused so a frame allocates nothing for it. */
+const SHOWN_MODE: LifeMode = { reducedMotion: false, winter: false };
 
 /** Returns what a frame at local time `now` shows. At home the clock of the screen counts. */
 export function readShown(memory: StageMemory, now: number): ShownStage {
@@ -61,12 +64,11 @@ export function readShown(memory: StageMemory, now: number): ShownStage {
   }
   const { resident } = home;
   const playerId = home.players[0]?.id;
+  SHOWN_MODE.reducedMotion = memory.reducedMotion;
+  SHOWN_MODE.winter = home.home.winter === true;
   return {
     players: home.players,
-    moves:
-      playerId === undefined
-        ? NO_MOVES
-        : planResident(resident, playerId, now, memory.reducedMotion),
+    moves: playerId === undefined ? NO_MOVES : planResident(resident, playerId, now, SHOWN_MODE),
     stacks: [],
     gathering: null,
     platforms: [],
@@ -146,6 +148,8 @@ export function setHome(memory: StageMemory, home: StageHome | null): void {
     forgetResident(memory.home.resident);
     changeRoom(memory);
   } else {
+    // When December ends, so does a stay at its tree.
+    forgetClosedPlace(memory.home.resident, home.winter === true);
     // A new color builds the jelly anew, new clothes only dress it.
     castHome(memory);
   }

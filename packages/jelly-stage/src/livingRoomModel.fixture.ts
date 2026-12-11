@@ -1,7 +1,8 @@
 /**
- * Reads `livingRoom.glb` for the tests, without three.js: every primitive of the model with its
- * object, its material and its corners where they lie in the room. `livingRoomModel.test.ts` checks
- * the room against it, `livingRoomPlaces.test.ts` the places of the home.
+ * Reads `livingRoom.glb` and the decorations of December, `livingRoomWinter.glb`, for the tests,
+ * without three.js: every primitive of a model with its object, its material and its corners where
+ * they lie in the room. `livingRoomModel.test.ts` checks the room against it,
+ * `livingRoomWinter.test.ts` the decorations, `livingRoomPlaces.test.ts` the places of the home.
  *
  * @module
  */
@@ -139,9 +140,9 @@ export function unite(boxes: Bounds[]): Bounds {
   return surround(boxes.flatMap((box) => [box.min, box.max]));
 }
 
-/** Reads the GLB: its JSON chunk and the binary chunk after it. */
-function readGlb(): Glb {
-  const file = readFileSync(new URL("livingRoom.glb", import.meta.url));
+/** Reads a GLB beside this file: its JSON chunk and the binary chunk after it. */
+function readGlb(name: string): Glb {
+  const file = readFileSync(new URL(name, import.meta.url));
   const length = file.readUInt32LE(12);
   const gltf = JSON.parse(file.subarray(20, 20 + length).toString("utf8")) as Gltf;
   return { gltf, binary: file.subarray(20 + length + 8) };
@@ -190,14 +191,24 @@ function listPieces(glb: Glb): Piece[] {
   return pieces;
 }
 
-const GLB = readGlb();
+const GLB = readGlb("livingRoom.glb");
+const WINTER_GLB = readGlb("livingRoomWinter.glb");
 
 /** The JSON of the model. */
 export const GLTF = GLB.gltf;
 /** Every primitive of the model, read once for all tests. */
 export const PIECES = listPieces(GLB);
+/** The JSON of the decorations of December. */
+export const WINTER_GLTF = WINTER_GLB.gltf;
+/** Every primitive of the decorations of December. */
+export const WINTER_PIECES = listPieces(WINTER_GLB);
+/** The room as it stands in winter: the model and its decorations. */
+export const WINTER_ROOM = [...PIECES, ...WINTER_PIECES];
 
-/** Returns the corners of the object with exactly this name, empty when the model lacks it. */
+/**
+ * Returns the corners of the object with exactly this name, in the room or in its decorations of
+ * December, empty when neither has it.
+ */
 export function listObjectPoints(name: string): Vec3[] {
-  return PIECES.filter((piece) => piece.object === name).flatMap((piece) => piece.points);
+  return WINTER_ROOM.filter((piece) => piece.object === name).flatMap((piece) => piece.points);
 }
