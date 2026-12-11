@@ -15,7 +15,7 @@ import { desktop } from "../backend";
 import { knownPetColor } from "../pet";
 import { applyMarks, type MapPage } from "./page";
 import { dropFlow } from "./partner";
-import { previewPlaceOf, previewStartsGame } from "./previewHome";
+import { previewPlaceOf, previewStartsGame, previewWinter } from "./previewHome";
 
 /** Der Hinweis über der Leiste, wenn das Wohnzimmer erscheint. */
 export const TEXT_HOME_NOTE =
@@ -33,6 +33,20 @@ const NOTE_MS = 9000;
 /** Was die Canvas für einen Screenreader ist, zu Hause und in der Halle (wie in `map.html`). */
 const LABEL_HOME = "Das Wohnzimmer deines Jellys";
 const LABEL_HALL = "Karte der LAN-Halle mit allen Jellies";
+
+/**
+ * Ob das Wohnzimmer seinen Winter-Look trägt: im Dezember in der Ortszeit des Geräts. Die Vorschau
+ * im Browser kann ihn erzwingen ({@link previewWinter}).
+ */
+export function isWinter(date: Date): boolean {
+  return date.getMonth() === 11;
+}
+
+/** Der Winter für das Wohnzimmer, in der Browser-Vorschau auch per Hash oder `?winter`. */
+function findWinter(): boolean {
+  const forced = desktop ? null : previewWinter(location.hash, location.search);
+  return forced ?? isWinter(new Date());
+}
 
 /**
  * Blendet aus, was eine LAN braucht. Gesperrte Knöpfe lösen auch per `click()` nichts aus, so
@@ -77,7 +91,8 @@ function greetHome(page: MapPage) {
 
 /**
  * Zeigt das Wohnzimmer mit dem eigenen Jelly aus dem letzten Lesen. Wieder aufgerufen, übernimmt es
- * Aussehen und optimierten Modus. Ohne Jelly im letzten Lesen tut es nichts.
+ * Aussehen, optimierten Modus und die Jahreszeit: Beginnt oder endet der Dezember, baut die Bühne
+ * das Zimmer neu. Ohne Jelly im letzten Lesen tut es nichts.
  */
 export function enterHome(page: MapPage, flow: PartnerFlow) {
   const { home, optimizedRendering } = page.source.readOwn();
@@ -89,7 +104,12 @@ export function enterHome(page: MapPage, flow: PartnerFlow) {
   }
   page.home = home;
   // Der Bestwert des Automaten bleibt auf diesem Gerät (`arcadeScore.ts`).
-  page.view?.setHome({ resident: home, optimized: optimizedRendering, arcadeHigh: page.game.best });
+  page.view?.setHome({
+    resident: home,
+    optimized: optimizedRendering,
+    winter: findWinter(),
+    arcadeHigh: page.game.best,
+  });
   // In der Browser-Vorschau führt `#home-couch` und Co. gleich zu einem Platz (`previewHome.ts`),
   // `#home-spiel` an den Automaten und dort gleich ins Spiel.
   const place = isEntering && !desktop ? previewPlaceOf(location.hash) : null;
