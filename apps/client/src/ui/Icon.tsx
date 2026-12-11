@@ -28,6 +28,7 @@ export type IconName =
   | "beanie"
   | "sprout"
   | "partyhat"
+  | "santahat"
   | "glasses"
   | "shades"
   | "mask"
@@ -108,6 +109,8 @@ const paths: Record<IconName, string> = {
   sprout:
     "M12 21v-9m0 0c0-3.5-2.5-6-7.5-6 0 3.5 2.5 6 7.5 6Zm0 0c0-3.5 2.5-6 7.5-6 0 3.5-2.5 6-7.5 6Z",
   partyhat: "M12 3l6 17H6l6-17Zm-3.5 10 6-2.5M7 17.5l8.5-3.5",
+  santahat:
+    "M4 16.5h16a1.75 1.75 0 0 1 0 3.5H4a1.75 1.75 0 0 1 0-3.5Zm14 0C17.6 9.5 15 4.5 11.2 4.5c-2.6 0-4.3 1.5-5.3 3.9M6.6 16.5c.4-3 1.3-5.3 2.6-6.8L7 11.3M5.3 8.4a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6Z",
   glasses:
     "M4 10h5a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Zm11 0h5a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Zm-5 2.5h4M3 10l1-3m17 3-1-3",
   shades:

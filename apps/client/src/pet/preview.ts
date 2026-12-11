@@ -63,7 +63,7 @@ export const PREVIEW_ME: Me = {
   wizard_hat: null,
   lans_attended: 1,
   badges: [],
-  cosmetics: ["headset", "headset-neutral", "beanie"],
+  cosmetics: ["headset", "headset-neutral", "beanie", "santa-hat"],
   achievements: [{ key: "hatched", title: "Frisch geschlüpft", lan_slug: null, earned_at: 0 }],
   awards: [],
 };
