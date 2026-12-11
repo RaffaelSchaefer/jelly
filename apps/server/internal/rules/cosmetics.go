@@ -97,7 +97,15 @@ const (
 	UnlockEvent = "event"
 	UnlockAward = "award"
 	UnlockNone  = "none"
+	// UnlockSeason is free for everybody, but only in its season.
+	UnlockSeason = "season"
 )
+
+// SeasonTimeZone decides the month of seasonal cosmetics, the same for every LAN.
+const SeasonTimeZone = "Europe/Berlin"
+
+// seasonMonth is December, when seasonal cosmetics can be worn.
+const seasonMonth = 12
 
 var (
 	// ErrNotForSale reports a cosmetic that the shop does not sell.
@@ -115,6 +123,8 @@ type UnlockFacts struct {
 	AwardCosmetics []string
 	// PurchasedCosmetics holds the shop cosmetics the player owns, already filtered by scope.
 	PurchasedCosmetics []string
+	// Month is the current month from 1 to 12 in [SeasonTimeZone].
+	Month int
 }
 
 // ListCosmetics returns the catalog, matching `apps/client/src/pet/cosmetics.ts`.
@@ -141,6 +151,10 @@ func ListCosmetics() []Cosmetic {
 		{
 			Key: "party-hat", Name: "Party-Hut", Scope: ScopePermanent, Slot: SlotHead,
 			Colorable: true, Unlock: UnlockEvent,
+		},
+		{
+			Key: "santa-hat", Name: "Weihnachtsmütze", Scope: ScopePermanent, Slot: SlotHead,
+			Colorable: true, Unlock: UnlockSeason,
 		},
 		{
 			Key: "pixel-glasses", Name: "Pixel-Brille", Scope: ScopePermanent, Slot: SlotFace,
@@ -401,7 +415,23 @@ func isCosmeticUnlocked(cosmetic Cosmetic, facts UnlockFacts) bool {
 		return events > 0
 	case UnlockShop:
 		return slices.Contains(facts.PurchasedCosmetics, cosmetic.Key)
+	case UnlockSeason:
+		return facts.Month == seasonMonth
 	default:
 		return false
 	}
+}
+
+// ListCosmeticsOutOfSeason returns the keys of seasonal cosmetics that do not count in `month`.
+func ListCosmeticsOutOfSeason(month int) []string {
+	keys := []string{}
+	if month == seasonMonth {
+		return keys
+	}
+	for _, cosmetic := range ListCosmetics() {
+		if cosmetic.Unlock == UnlockSeason {
+			keys = append(keys, cosmetic.Key)
+		}
+	}
+	return keys
 }

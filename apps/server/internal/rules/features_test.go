@@ -120,6 +120,19 @@ func TestListUnlockedCosmetics(t *testing.T) {
 			rules.UnlockFacts{AwardCosmetics: []string{"golden-cup", "headset"}},
 			[]string{"golden-cup", "headset"},
 		},
+		{"December frees the santa hat", rules.UnlockFacts{Month: 12}, []string{"santa-hat"}},
+		{"November does not", rules.UnlockFacts{Month: 11}, []string{}},
+		{"January does not", rules.UnlockFacts{Month: 1}, []string{}},
+		{
+			"December leaves other cosmetics alone",
+			rules.UnlockFacts{Month: 12, TotalEvents: 1, PurchasedCosmetics: []string{"headset"}},
+			[]string{"headset", "party-hat", "santa-hat", "bat-wings"},
+		},
+		{
+			"an award keeps the santa hat in January",
+			rules.UnlockFacts{Month: 1, AwardCosmetics: []string{"santa-hat"}},
+			[]string{"santa-hat"},
+		},
 	}
 	for _, testCase := range testCases {
 		t.Run(testCase.name, func(t *testing.T) {
