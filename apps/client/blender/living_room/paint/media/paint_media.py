@@ -212,9 +212,34 @@ for lz in (-0.28, 0.28):
 fill_poly("rose__book_leaning", [spine(-0.035, -0.12), spine(0.035, -0.12), spine(0.035, 0.12), spine(-0.035, 0.12)], "#8045df")
 print(f"books {time.time() - T0:.0f}s")
 
+layer("thesis")
+# The bound thesis under the trophy (0.62 x 0.44 x 0.17 around (-4.75, 5.7, 2.635)): gold lettering
+# along its spine between two pairs of bands, the page block showing at both ends.
+THESIS = 0.17
+thesis = part("book_thesis")
+spine = front(-4.75, 5.48, 2.55 + THESIS / 2)
+GLYPHS = {"T": [[(0, 1), (1, 1)], [(0.5, 1), (0.5, 0)]],
+          "H": [[(0, 0), (0, 1)], [(1, 0), (1, 1)], [(0, 0.5), (1, 0.5)]],
+          "E": [[(1, 1), (0, 1), (0, 0), (1, 0)], [(0, 0.5), (0.8, 0.5)]],
+          "S": [[(1, 0.82), (0.75, 1), (0.25, 1), (0, 0.82), (0, 0.64), (0.25, 0.5), (0.75, 0.5), (1, 0.36), (1, 0.18), (0.75, 0), (0.25, 0), (0, 0.18)]],
+          "I": [[(0.5, 0), (0.5, 1)], [(0.2, 1), (0.8, 1)], [(0.2, 0), (0.8, 0)]]}
+wide, tall, gap = 0.05, 0.085, 0.024
+left = -(6 * wide + 5 * gap) / 2
+for index, letter in enumerate("THESIS"):
+    for path in GLYPHS[letter]:
+        line(thesis, spine([(left + index * (wide + gap) + a * wide, (b - 0.5) * tall) for a, b in path]), "#f2c11d", 0.014)
+for a in (-0.275, -0.25, 0.25, 0.275):
+    line(thesis, spine([(a, -0.05), (a, 0.05)]), "#f2c11d", 0.01)
+for side in (-1, 1):
+    x = -4.75 + side * 0.31
+    fill_poly(thesis, [(x, 5.53, 2.55 + 0.04), (x, 5.89, 2.55 + 0.04), (x, 5.89, 2.55 + THESIS - 0.04), (x, 5.53, 2.55 + THESIS - 0.04)], "#fff4e0")
+    for z in (2.55 + 0.07, 2.55 + THESIS - 0.07):
+        line(thesis, [(x, 5.55, z), (x, 5.87, z)], "#d9c7a3", 0.006)
+print(f"thesis {time.time() - T0:.0f}s")
+
 layer("trophy and plush")
 plinth = part("trophy_plinth")
-plaque = front(-4.75, 5.48, 2.61)
+plaque = front(-4.75, 5.48, 2.61 + THESIS)
 fill_poly(plinth, plaque(rrect(0.26, 0.07, 0.015, steps=1)), "#f2c11d")
 loop(plinth, plaque(rrect(0.235, 0.05, 0.01, steps=1)), "#c8941a", 0.006)
 # No star on the cup: the lathe has a seam down its front, a filled shape there splits.

@@ -145,13 +145,18 @@ def build_books(root):
     open_box("book_leaning", (0.14, 0.4, 0.7), (x + 0.12, -0.28, 2.88), "rose", drop=((0, 0, -1),), bevel=0.025, rot=(0, 0.35, 0), parent=root)
 
 
+THESIS = 0.17  # how thick the bound thesis lies under the trophy
+
+
 def build_trophy(root):
-    """A gold cup on a dark plinth that carries its plaque."""
-    open_box("trophy_plinth", (0.36, 0.3, 0.12), (0.85, -0.3, 2.61), "wood_dark", drop=((0, 0, -1),), bevel=0.03, parent=root)
+    """A gold cup on a dark plinth that carries its plaque. It stands on a thick bound thesis, lying
+    flat with its spine to the room: the small secret of the shelf."""
+    open_box("book_thesis", (0.62, 0.44, THESIS), (0.85, -0.3, 2.55 + THESIS / 2), "ink", drop=((0, 0, -1),), bevel=0.025, parent=root)
+    open_box("trophy_plinth", (0.36, 0.3, 0.12), (0.85, -0.3, 2.61 + THESIS), "wood_dark", drop=((0, 0, -1),), bevel=0.03, parent=root)
     cup = [(0, 0), (0.14, 0), (0.14, 0.04), (0.06, 0.09), (0.045, 0.22), (0.07, 0.25), (0.13, 0.29), (0.2, 0.42), (0.22, 0.52), (0.2, 0.53), (0, 0.38)]
-    lathe("trophy", cup, (0.85, -0.3, 2.67), "gold", segments=18, parent=root)
+    lathe("trophy", cup, (0.85, -0.3, 2.67 + THESIS), "gold", segments=18, parent=root)
     for sign in (-1, 1):
-        torus("trophy_handle", 0.085, 0.025, (0.85 + sign * 0.22, -0.3, 3.06), "gold", rot=(math.pi / 2, 0, 0), major=12, minor=6, parent=root)
+        torus("trophy_handle", 0.085, 0.025, (0.85 + sign * 0.22, -0.3, 3.06 + THESIS), "gold", rot=(math.pi / 2, 0, 0), major=12, minor=6, parent=root)
 
 
 def leaf(name, base, direction, up, length, width, mat, droop=0.25, cup=0.3, parent=None):
