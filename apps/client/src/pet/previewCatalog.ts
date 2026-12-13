@@ -99,6 +99,15 @@ export const PREVIEW_CATALOG: Catalog = {
       colorable: true,
       unlock: "event",
     },
+    // Im Dezember für jedes Jelly gratis.
+    {
+      key: "santa-hat",
+      name: "Weihnachtsmütze",
+      scope: "permanent",
+      slot: "head",
+      colorable: true,
+      unlock: "season",
+    },
     {
       key: "pixel-glasses",
       name: "Pixel-Brille",

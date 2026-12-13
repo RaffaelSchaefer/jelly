@@ -3,6 +3,7 @@
   "ignorePatterns": [
     "src/newsPictureData.ts",
     "src/newsTestCardData.ts",
-    "src/livingRoomPictureData.ts"
+    "src/livingRoomPictureData.ts",
+    "src/livingRoomWinterPictureData.ts"
   ]
 }

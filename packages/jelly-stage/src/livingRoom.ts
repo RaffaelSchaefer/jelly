@@ -14,20 +14,24 @@
  * draws after it without depth, the shadows of the jellies lie on it, then everything standing, then
  * the ink outlines (`livingRoomInk.ts`). The light is the room's own, an evening with lamp, screens,
  * fairy lights and moonlight (`livingRoomLights.ts`): the lights of the stage light only the hall and
- * the jellies. The optimized mode leaves out the outlines and keeps a lighter light.
+ * the jellies. The optimized mode leaves out the outlines and keeps a lighter light. In winter
+ * (`LivingRoomOptions.winter`) snow falls behind the window, a fire burns on the TV, snow falls in
+ * the game of the arcade and the bulbs twinkle in the colors of Christmas. The decorations of
+ * December, a tree with its star, gifts, garland and stockings, load then as a chunk of their own
+ * (`livingRoomDecor.ts`) and cost a few batches.
  *
  * @module
  */
 
 import { Group, Mesh, type BufferGeometry, type Material, type Texture } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 import type { ArcadeMachine } from "./arcadeGame.ts";
-import type { RoomPicture } from "./livingRoomLayout.ts";
+import type { GlowMotion, RoomPicture } from "./livingRoomLayout.ts";
 import type { HomePlaceKey } from "./livingRoomPlaces.ts";
 
 import roomModel from "./livingRoom.glb?url&inline";
 import { createRoomContact } from "./livingRoomContact.ts";
+import { addWinterDecor, dressBulbsForWinter, parseRoomModel } from "./livingRoomDecor.ts";
 import { createRoomInk } from "./livingRoomInk.ts";
 import { findInk } from "./livingRoomInkShape.ts";
 import { readMaterialKey } from "./livingRoomLayout.ts";
@@ -122,12 +126,6 @@ export interface LivingRoomScene {
   arcade?: ArcadeMachine | null;
 }
 
-/** Reads a data URL. `GLTFLoader.load` would fetch it, which the CSP of the app refuses. */
-function decodeDataUrl(url: string): ArrayBuffer {
-  const base64 = url.slice(url.indexOf(",") + 1);
-  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer;
-}
-
 /** Frees what the parsed model holds, once its parts are merged. */
 function freeModel(model: Group): void {
   model.traverse((object) => {
@@ -164,6 +162,7 @@ interface RoomParts {
   lighting: RoomLighting;
   use: RoomUse;
   optimized: boolean;
+  winter: boolean;
 }
 
 /** Returns how a lit batch takes the light: walls, floor and rug, or a thing standing in the room. */
@@ -206,27 +205,27 @@ function buildSurface(batch: RoomBatch, parts: RoomParts): Mesh {
 /** Builds the mesh of a batch in its look. */
 function buildBatch(batch: RoomBatch, parts: RoomParts): Mesh {
   const { look, source } = batch;
-  const { lively, use } = parts;
   if (look.kind === "screen" && hasUv(batch)) {
     return placeBatch(
       batch,
-      createRoomScreen(look.screen, source, lively, use),
+      createRoomScreen(look.screen, source, parts),
       mergeBatch(batch, SHADED),
     );
   }
   if (look.kind === "glow" && look.motion) {
-    return placeBatch(batch, createRoomMotion(look.motion, lively, use), mergeBatch(batch, MOVING));
+    return placeBatch(batch, createRoomMotion(look.motion, parts), mergeBatch(batch, MOVING));
   }
   if (look.kind !== "matte")
     return placeBatch(batch, createRoomGlow(source), mergeBatch(batch, PLAIN));
   return buildSurface(batch, parts);
 }
 
-/** Returns the bulbs of the garland, as their batch numbers them. */
-function findTwinkling(batches: RoomBatch[]): Mesh[] {
-  const found = batches.find(
-    (batch) => batch.look.kind === "glow" && batch.look.motion === "twinkle",
-  );
+/**
+ * Returns the parts that move so, as their batch numbers them: the bulbs of the garland twinkle, the
+ * bulbs of the tree sparkle.
+ */
+function findMoving(batches: RoomBatch[], motion: GlowMotion): Mesh[] {
+  const found = batches.find((batch) => batch.look.kind === "glow" && batch.look.motion === motion);
   return found?.meshes ?? [];
 }
 
@@ -237,6 +236,12 @@ export interface LivingRoomOptions {
    * computed per vertex, and no more draw calls than the room has batches.
    */
   optimized?: boolean;
+  /**
+   * The winter look of December: snow behind the window, a fire on the TV, snow in the game of the
+   * arcade, the bulbs in the colors of Christmas, and the decorations with the tree. The page
+   * decides when it is winter.
+   */
+  winter?: boolean;
 }
 
 /**
@@ -247,18 +252,22 @@ export interface LivingRoomOptions {
  */
 export async function loadLivingRoom(options: LivingRoomOptions = {}): Promise<LivingRoom> {
   const optimized = options.optimized === true;
-  const { scene: model } = await new GLTFLoader().parseAsync(decodeDataUrl(roomModel), "");
+  const winter = options.winter === true;
+  const model = await parseRoomModel(roomModel);
+  const winterPictures = winter ? await addWinterDecor(model) : {};
   const batches = sortIntoBatches(model);
   const wanted = batches.flatMap((batch) =>
     batch.look.kind === "matte" && batch.look.picture && hasUv(batch) ? [batch.look.picture] : [],
   );
-  const pictures = await loadRoomPictures(wanted);
+  const pictures = await loadRoomPictures(wanted, winterPictures);
   const lively: Lively = { value: 1 };
-  const lighting = findRoomLighting(model, findTwinkling(batches));
+  const twinkling = findMoving(batches, "twinkle");
+  if (winter) dressBulbsForWinter([...twinkling, ...findMoving(batches, "sparkle")]);
+  const lighting = findRoomLighting(model, twinkling);
   const reactions = createRoomReactions(lighting);
   const root = new Group();
   root.name = "living-room";
-  const parts = { pictures, lively, lighting, use: reactions.use, optimized };
+  const parts = { pictures, lively, lighting, use: reactions.use, optimized, winter };
   for (const batch of batches) root.add(buildBatch(batch, parts));
   // Outlines and contact shadows cost draw calls, so the optimized mode does without them.
   if (!optimized) {

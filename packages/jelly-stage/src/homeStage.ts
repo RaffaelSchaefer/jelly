@@ -13,7 +13,7 @@ import type { Object3D, Scene } from "three";
 import type { ArcadeInput, ArcadeMachine } from "./arcadeGame.ts";
 import type { CameraRoom } from "./cameraControls.ts";
 import type { Hall } from "./hall.ts";
-import type { LivingRoom, LivingRoomFrame } from "./livingRoom.ts";
+import type { LivingRoom, LivingRoomFrame, LivingRoomOptions } from "./livingRoom.ts";
 import type { StagePlayer } from "./types.ts";
 
 import type { HomePlaceKey } from "./livingRoomPlaces.ts";
@@ -28,7 +28,7 @@ import { createResident, type Resident } from "./homeResident.ts";
  * view never imports it, so a bundle without that loader holds nothing of the room or the game.
  */
 export interface LivingRoomModule {
-  loadLivingRoom: (options?: { optimized?: boolean }) => Promise<LivingRoom>;
+  loadLivingRoom: (options?: LivingRoomOptions) => Promise<LivingRoom>;
   updateLivingRoom: (room: LivingRoom, frame: LivingRoomFrame) => void;
   disposeLivingRoom: (room: LivingRoom) => void;
   createArcade: (high?: number, seed?: number) => ArcadeMachine;
@@ -47,6 +47,8 @@ export interface HomeStage {
   room: LivingRoom | null;
   /** Whether the room is built or being built in its cheaper look. */
   optimized: boolean;
+  /** Whether the room is built or being built in its winter look. */
+  winter: boolean;
   /** The module that builds the room, once the loader of the page brought it. */
   module: LivingRoomModule | null;
   /** Counts every build and every goodbye, so a room that arrives too late is freed at once. */
@@ -73,6 +75,7 @@ export function createHomeStage(): HomeStage {
     players: [],
     room: null,
     optimized: false,
+    winter: false,
     module: null,
     visit: 0,
     resident: createResident(),
@@ -112,9 +115,10 @@ export async function buildHomeRoom(
   freeHomeRoom(home, parts);
   const visit = home.visit;
   home.optimized = home.home?.optimized ?? false;
+  home.winter = home.home?.winter ?? false;
   const module = home.module ?? (await load());
   home.module = module;
-  const room = await module.loadLivingRoom({ optimized: home.optimized });
+  const room = await module.loadLivingRoom({ optimized: home.optimized, winter: home.winter });
   if (visit !== home.visit || !home.home) {
     module.disposeLivingRoom(room);
     return;
@@ -125,12 +129,13 @@ export async function buildHomeRoom(
 }
 
 /**
- * Reports whether the room has to be built: on entering the home, or when the page asks for the
- * other look than the room has or is being built in.
+ * Reports whether the room has to be built: on entering the home, or when the page asks for another
+ * look than the room has or is being built in, cheaper or wintry.
  */
 export function needsHomeRoom(home: HomeStage, wasHome: boolean): boolean {
   if (!home.home) return false;
-  return !wasHome || (home.home.optimized ?? false) !== home.optimized;
+  const { optimized = false, winter = false } = home.home;
+  return !wasHome || optimized !== home.optimized || winter !== home.winter;
 }
 
 /**

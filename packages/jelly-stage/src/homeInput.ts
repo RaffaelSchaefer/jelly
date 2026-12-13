@@ -20,6 +20,7 @@ import { hitsScreen } from "./arcadeShot.ts";
 import { findPlaceAnchor, pickPlace, type PlaceHit } from "./homePicking.ts";
 import { sendResident, type Resident } from "./homeResident.ts";
 import { bendToLens } from "./lens.ts";
+import { isPlaceOpen } from "./livingRoomPlaces.ts";
 import { isOwnAt } from "./overlay.ts";
 import { isInFront, projectToScreen } from "./scene.ts";
 import { toFloorPoint } from "./world.ts";
@@ -47,7 +48,8 @@ const REACH_DIRECTIONS = 8;
 function pickAt(memory: StageMemory, point: ScreenPoint): PlaceHit | null {
   const view = readPickView(memory.options.canvas, memory.lens);
   if (view.size.width === 0 || view.size.height === 0) return null;
-  return pickPlace(castPickRay(memory.stage.camera, point, view));
+  const winter = memory.home.home?.winter === true;
+  return pickPlace(castPickRay(memory.stage.camera, point, view), winter);
 }
 
 /**
@@ -98,7 +100,8 @@ export function hoverPlace(memory: StageMemory): void {
 export function locatePlace(memory: StageMemory, place: HomePlaceKey): ScreenPoint | null {
   const anchor = findPlaceAnchor(place);
   const { camera } = memory.stage;
-  if (!memory.home.home || !isInFront(camera, anchor)) return null;
+  const { home } = memory.home;
+  if (!home || !isPlaceOpen(place, home.winter === true) || !isInFront(camera, anchor)) return null;
   const { size, lensStrength } = readPickView(memory.options.canvas, memory.lens);
   return bendToLens(projectToScreen(camera, anchor, size), size, lensStrength);
 }
@@ -109,12 +112,18 @@ function toHomeGoal(goal: ResidentGoal): HomeGoal {
   return { rug: goal.rug && keepOnRug(toFloorPoint(goal.rug, HOME_ROOM)) };
 }
 
-/** Sends the resident somewhere, as the page asks. Outside the home it does nothing. */
+/**
+ * Sends the resident somewhere, as the page asks. Outside the home it does nothing, nor to a place
+ * out of season.
+ */
 export function sendHome(memory: StageMemory, goal: ResidentGoal): void {
   const playerId = memory.home.players[0]?.id;
-  if (!memory.home.home || playerId === undefined) return;
+  const { home } = memory.home;
+  if (!home || playerId === undefined) return;
+  const winter = home.winter === true;
+  if ("place" in goal && !isPlaceOpen(goal.place, winter)) return;
   const { resident } = memory.home;
-  const clock = { time: Date.now(), reducedMotion: memory.reducedMotion };
+  const clock = { time: Date.now(), reducedMotion: memory.reducedMotion, winter };
   sendResident(resident, playerId, toHomeGoal(goal), clock);
 }
 

@@ -85,7 +85,7 @@ test("a built room goes into the scene in place of the endless floor, and out ag
   const fake = fakeModule();
   const building = buildHomeRoom(home, parts, fake.load);
   await settle();
-  assert.deepEqual(fake.builds[0]?.options, { optimized: true });
+  assert.deepEqual(fake.builds[0]?.options, { optimized: true, winter: false });
   fake.builds[0]?.finish();
   await building;
   assert.equal(parts.held.size, 1);
@@ -130,6 +130,26 @@ test("the other look builds the room anew and frees the old one, the module load
   await second;
   assert.deepEqual([...parts.held], [{ number: 2 }]);
   assert.equal(fake.readLoads(), 1);
+});
+
+test("winter builds the room anew in its winter look, and its end once more", async () => {
+  const home: HomeStage = { ...createHomeStage(), home: HOME };
+  const parts = fakeScene();
+  const fake = fakeModule();
+  const first = buildHomeRoom(home, parts, fake.load);
+  await settle();
+  fake.builds[0]?.finish();
+  await first;
+  home.home = { ...HOME, winter: true };
+  assert.equal(needsHomeRoom(home, true), true);
+  const second = buildHomeRoom(home, parts, fake.load);
+  await settle();
+  assert.deepEqual(fake.builds[1]?.options, { optimized: false, winter: true });
+  fake.builds[1]?.finish();
+  await second;
+  assert.equal(needsHomeRoom(home, true), false, "the same winter keeps its room");
+  home.home = { ...HOME, winter: false };
+  assert.equal(needsHomeRoom(home, true), true);
 });
 
 test("a build that fails leaves the endless floor and reports its error", async () => {

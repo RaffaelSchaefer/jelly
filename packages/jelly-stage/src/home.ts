@@ -31,6 +31,11 @@ export interface StageHome {
   /** Builds the room in its cheaper look, as in the optimized mode of the app. */
   optimized?: boolean;
   /**
+   * Builds the room in its winter look (`LivingRoomOptions.winter`). The page decides when it is
+   * winter, the stage knows no calendar.
+   */
+  winter?: boolean;
+  /**
    * The best score of the arcade cabinet the page kept from earlier visits. The cabinet shows it and
    * raises it, the page reads it back from `readHome().arcade`.
    */

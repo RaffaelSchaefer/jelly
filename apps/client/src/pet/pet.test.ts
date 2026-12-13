@@ -118,6 +118,7 @@ describe("unlocks", () => {
     expect(unlockLabel("headset", PREVIEW_CATALOG)).toBe("1 Münze");
     expect(unlockLabel("party-hat", PREVIEW_CATALOG)).toBe("Bei einem Event");
     expect(unlockLabel("golden-cup", PREVIEW_CATALOG)).toBe("Von der Orga");
+    expect(unlockLabel("santa-hat", PREVIEW_CATALOG)).toBe("Im Dezember gratis");
     const sealed = {
       ...PREVIEW_CATALOG,
       cosmetics: [{ ...PREVIEW_CATALOG.cosmetics[0], unlock: "none" }],

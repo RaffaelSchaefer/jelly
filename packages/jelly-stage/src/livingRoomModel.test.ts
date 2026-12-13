@@ -14,7 +14,7 @@ import {
   MOVING_OBJECTS,
   readMaterialKey,
 } from "./livingRoomLayout.ts";
-import { type Bounds, GLTF, PIECES, unite } from "./livingRoomModel.fixture.ts";
+import { type Bounds, GLTF, PIECES, unite, WINTER_ROOM } from "./livingRoomModel.fixture.ts";
 import { LIVING_ROOM_PICTURE_DATA } from "./livingRoomPictureData.ts";
 
 const TOLERANCE = 0.01;
@@ -101,9 +101,10 @@ test("only the floor and the rug lie in the free circle, low enough to stand on"
   }
 });
 
+// The names of the decorations of December are found in their model, `livingRoomWinter.test.ts`.
 test("the moving lights still exist and glow", () => {
   for (const prefix of MOVING_OBJECTS) {
-    const found = PIECES.filter((piece) => piece.object.startsWith(prefix));
+    const found = WINTER_ROOM.filter((piece) => piece.object.startsWith(prefix));
     assert.ok(found.length > 0, `no object ${prefix} in the model`);
     for (const piece of found) {
       const look = findRoomLook(piece.material, piece.neon);
@@ -125,7 +126,7 @@ test("the objects the light comes from still exist, so no light of the room stay
   for (const [light, names] of Object.entries(LIGHT_OBJECTS)) {
     const wanted: readonly string[] = typeof names === "string" ? [names] : names;
     for (const name of wanted) {
-      const found = PIECES.filter((piece) =>
+      const found = WINTER_ROOM.filter((piece) =>
         typeof names === "string"
           ? piece.object.startsWith(name)
           : isObjectNamed(piece.object, name),
@@ -140,7 +141,7 @@ test("the objects the light comes from still exist, so no light of the room stay
 
 test("solid glows with ink and every finish still name objects of the model", () => {
   for (const prefix of INKED_GLOWS) {
-    const found = PIECES.filter((piece) => piece.object.startsWith(prefix));
+    const found = WINTER_ROOM.filter((piece) => piece.object.startsWith(prefix));
     const glowing = found.filter(
       (piece) => findRoomLook(piece.material, piece.neon).kind === "glow",
     );
@@ -148,7 +149,7 @@ test("solid glows with ink and every finish still name objects of the model", ()
   }
   for (const [prefix] of FINISH_BY_OBJECT) {
     assert.ok(
-      PIECES.some((piece) => piece.object.startsWith(prefix)),
+      WINTER_ROOM.some((piece) => piece.object.startsWith(prefix)),
       `no object ${prefix} to finish`,
     );
   }

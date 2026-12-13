@@ -113,7 +113,7 @@
         "slot": "The place on the jelly that wears it, one of `cosmetic_slots`.",
         "colorable": "Whether it takes a color from `cosmetic_colors`. The others always look the same.",
         "skins": "The looks a wearer can choose from, missing for a cosmetic with one look. Every skin comes with the cosmetic.",
-        "unlock": "How a player gets it: `shop` for coins, `event` from an event code, `award` as a prize from the orga, `none` not at all. Treat new values like `none`.",
+        "unlock": "How a player gets it: `shop` for coins, `event` from an event code, `award` as a prize from the orga, `season` free for everybody but only in its season (`santa-hat` in December, Europe/Berlin), `none` not at all. Treat new values like `none`.",
         "price": "The price in coins, only with `unlock` `shop`. Buy it with `POST /v1/purchases`."
       }
     },

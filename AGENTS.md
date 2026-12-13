@@ -294,6 +294,26 @@ ausführen, dazu die Prüfungen von Client und Server, denn beide nutzen das Pak
   hüpft, Escape beendet erst nur das Spiel. Der Rekord liegt in `localStorage['jelly.arcade.best']`
   (`arcadeScore.ts`), nie in `jelly.json` und nie auf dem Server. In der Browser-Vorschau `/map.html#home-spiel`, auf
   der Prüfseite `view=screen&arcade=play|lost|home|record|best`.
+- Winter im Wohnzimmer (jeden Dezember, Plan in `apps/client/docs/superpowers/plans/2026-12-11-winter-living-room.md`):
+  Ob Winter ist, entscheidet nur die Karte (`isWinter` in `src/map/home.ts`, Dezember in der Ortszeit des Geräts) und
+  gibt es über `setHome({ …, winter })` an die Bühne (`StageHome.winter`, `loadLivingRoom({ winter })`). Ändert es sich,
+  baut die Ansicht das Zimmer neu, ohne Winter bleibt es unverändert. Das Define `WINTER` schaltet die Materialien von
+  Fenster (`roomSky.frag.glsl`: Schnee, Schneehügel, Frost, `SKY_GRID` und `PANES` aus dem GLB gemessen), Fernseher
+  (`roomTvFire.glsl`: Kaminfeuer, ohne Zuschauer steht es, nur die Glut atmet), Automatenspiel (Schnee, Spiellogik
+  unverändert) und Birnen (`WINTER_BULB_COLORS`, `pickWinterBulb` in `livingRoomLayout.ts`). Die Deko (Baum mit
+  `tree_bulb` und `tree_star`, Geschenke, Tannengirlande, Strümpfe, Kranz, Mütze auf dem Plüsch-Jelly, Kakao) ist ein
+  eigenes GLB `livingRoomWinter.glb` mit Atlas `atlas_winter` aus dem Bereich `winter`
+  (`apps/client/blender/living_room/winter.py`, gemalt mit `paint/winter/paint_winter.py`): `-- --export` schreibt beide
+  GLBs, `--check` prüft das Budget des Winters (300 KB, 15.000 Vertices), die freie Mitte (Ausnahme `HANGING` für die
+  Strümpfe) und dass `livingRoom.glb` gleich bleibt. `livingRoomDecor.ts` lädt `livingRoomWinter.ts` (GLB und
+  `livingRoomWinterPictureData.ts` aus `pnpm pictures`) nur im Winter per `import()`, also als eigenen Chunk, und hängt
+  die Teile vor `sortIntoBatches` ins Modell des Zimmers. Nichts anderes darf `livingRoomWinter.ts` importieren. Die
+  Baumbirnen funkeln als `sparkle` mit eigener Uhr (`uTreeTime`), die 16 Wandlichter bleiben bei der Kette, der Stern
+  ist eine eigene Lichtinsel. Der Baum ist im Winter der neunte Platz `tree` (`WINTER_PLACES`, `listHomePlaces(winter)`,
+  `isPlaceOpen`), `HOME_PLACES` bleibt bei acht: Außerhalb des Winters fehlt er im eigenen Leben, beim Treffen und auf
+  der Seite. Dort sitzt das Jelly und schaut hoch, die Birnen funkeln schneller. In der Browser-Vorschau
+  `/map.html#home-winter`, `#home-baum` und `?winter=1|0` (`previewWinter` in `src/map/previewHome.ts`), auf der
+  Prüfseite `winter`, `view=tree` und `place=tree` (beide schalten den Winter selbst ein).
 - Testbild der Bühnenleinwände: Zwischen den Sendungen zeigen beide Leinwände `art/backdrops/testcard.webp` statt des
   Equalizers. `pnpm pictures` schreibt dazu `src/newsTestCardData.ts` (vom Formatieren ausgenommen, der Test prüft beide
   Datenmodule). `src/newsTestCard.ts` dekodiert das Bild beim ersten Bedarf, bis dahin läuft der Equalizer.
@@ -472,6 +492,11 @@ ausführen, dazu die Prüfungen von Client und Server, denn beide nutzen das Pak
   API-Version), `COLORABLE` in `packages/jelly-scene/src/cosmetic.test.ts` und `colorable` in
   `src/pet/previewCatalog.ts`. Gewählt wird im Studio: Ein Klick auf das angelegte Teil öffnet das Farbrad
   (`src/studio/PaintWheel.tsx`).
+- **Saison-Cosmetic:** `unlock: "season"` heißt frei für alle, aber nur in seiner Saison, bisher nur `santa-hat`
+  (Weihnachtsmütze) im Dezember in Europe/Berlin (`UnlockSeason`, `SeasonTimeZone` in `rules/cosmetics.go`). Außerhalb
+  fehlt es in `cosmetics` und in jedem `equipped`, gefiltert beim Lesen in `internal/store/cosmetics.go` ohne
+  Schreiben: Die gespeicherte Wahl kommt im nächsten Dezember wieder. Die App zeigt nur an („Im Dezember gratis“ in
+  `src/pet/cosmetics.ts`).
 - **Zauberladen ändern:** Vor einem Jelly steht nur DOM oder die Canvas2D der Effekte, denn Sticker übermalen alles
   in 3D davor. DOM und Szene passen nur bei Seitenverhältnis 2,4 und derselben Kamera (`src/pet/shopStage.ts`)
   zusammen. Zeiten kommen aus `src/pet/shopTimeline.ts`, nicht aus eigenen Konstanten. Jede Schleife (CSS, Licht,

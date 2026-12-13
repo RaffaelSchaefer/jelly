@@ -1,8 +1,9 @@
 /**
  * How the living room answers its resident, only through uniforms: the floor lamp switches off and
  * on, and then the night carries the room (`uNight` in `roomLight.glsl`), the TV starts a game while
- * the resident sits facing it, the monitors get busy at the desk, the arcade leaves its attract mode
- * and a shooting star crosses the window while the resident looks out. The game of the arcade, while
+ * the resident sits facing it, the monitors get busy at the desk, the arcade leaves its attract mode,
+ * a shooting star crosses the window while the resident looks out, and in winter the bulbs of the
+ * tree sparkle faster while it sits in front of it. The game of the arcade, while
  * one runs, goes onto its screen (`livingRoomArcade.ts`). Nothing is built or moved for it, no draw
  * call is added. Every change eases in and out, with reduced motion it switches at once and the
  * screens show still pictures, all but a running game.
@@ -35,9 +36,13 @@ export interface RoomUse extends ArcadeUniforms {
   uPlayer: { value: number };
   /** 1 while somebody looks out of the window: now and then a shooting star crosses it. */
   uWatch: { value: number };
+  /** 1 while somebody sits at the tree of December: its bulbs sparkle faster. */
+  uTree: { value: number };
+  /** The clock the bulbs of the tree sparkle by, in seconds: it runs faster while `uTree` is 1. */
+  uTreeTime: { value: number };
 }
 
-/** Which screen a place uses, a place missing here uses none. */
+/** Which screen, or the bulbs of the tree, a place wakes. A place missing here wakes none. */
 const SCREEN_OF: Partial<Record<HomePlaceKey, keyof RoomUse>> = {
   couch: "uPlay",
   beanbag: "uPlay",
@@ -45,13 +50,18 @@ const SCREEN_OF: Partial<Record<HomePlaceKey, keyof RoomUse>> = {
   chair: "uBusy",
   arcade: "uPlayer",
   window: "uWatch",
+  tree: "uTree",
 };
-const SCREENS = ["uPlay", "uBusy", "uPlayer", "uWatch"] as const;
+const SCREENS = ["uPlay", "uBusy", "uPlayer", "uWatch", "uTree"] as const;
 
-/** How fast a screen and the lamp follow, per second, and how much faster the busy monitors type. */
+/**
+ * How fast a screen and the lamp follow, per second, how much faster the busy monitors type, and how
+ * much faster the bulbs of the tree sparkle while the resident sits at it.
+ */
 const SCREEN_RATE = 3;
 const LAMP_RATE = 5;
 const BUSY_TYPING = 2.5;
+const TREE_SPARKLE = 2.5;
 /** At night the moon shines brighter through the window. */
 const NIGHT_MOON = 1.5;
 /** A longer pause than this, like a hidden tab, switches everything at once. */
@@ -81,6 +91,8 @@ export function createRoomReactions(lighting: RoomLighting): RoomReactions {
       uTypeTime: { value: 0 },
       uPlayer: { value: 0 },
       uWatch: { value: 0 },
+      uTree: { value: 0 },
+      uTreeTime: { value: 0 },
       ...createArcadeUniforms(),
     },
     lampColor: (uLightColors.value[0] ?? new Color()).clone(),
@@ -123,7 +135,10 @@ export function updateRoomReactions(
     ease(use[screen], screen === used ? 1 : 0, step);
   }
   ease(use.uLamp, scene.lampOn ? 1 : 0, isAtOnce ? 1 : 1 - Math.exp(-LAMP_RATE * seconds));
-  if (!frame.reducedMotion) use.uTypeTime.value += seconds * (1 + BUSY_TYPING * use.uBusy.value);
+  if (!frame.reducedMotion) {
+    use.uTypeTime.value += seconds * (1 + BUSY_TYPING * use.uBusy.value);
+    use.uTreeTime.value += seconds * (1 + TREE_SPARKLE * use.uTree.value);
+  }
   writeArcade(use, scene.arcade ?? null);
   applyLamp(reactions, lighting);
 }

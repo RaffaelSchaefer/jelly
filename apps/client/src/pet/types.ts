@@ -250,8 +250,8 @@ export interface CatalogEntry {
 
 /**
  * Ein Cosmetic im Katalog. `unlock` sagt, wie man es bekommt: `shop` für `price` Münzen, `event`
- * über einen Event-Code, `award` als Preis der Orga, `none` gar nicht. Unbekannte Werte gelten wie
- * `none`.
+ * über einen Event-Code, `award` als Preis der Orga, `season` gratis zu seiner Jahreszeit (die
+ * Weihnachtsmütze im Dezember), `none` gar nicht. Unbekannte Werte gelten wie `none`.
  */
 export interface CatalogCosmetic {
   key: string;

@@ -1,6 +1,7 @@
 /**
  * The pictures of the living room at run time: each one the model asks for is decoded once from its
- * data URL in `livingRoomPictureData.ts` into a texture. A data URL goes through an `Image`, never
+ * data URL in `livingRoomPictureData.ts`, or in winter in `livingRoomWinterPictureData.ts`, into a
+ * texture. A data URL goes through an `Image`, never
  * through a blob URL, which the CSP of the app would refuse.
  *
  * @module
@@ -19,12 +20,15 @@ import {
 import { TILING_PICTURES, type RoomPicture } from "./livingRoomLayout.ts";
 import { LIVING_ROOM_PICTURE_DATA } from "./livingRoomPictureData.ts";
 
+/** Data URLs of pictures by their key. */
+export type RoomPictureData = Partial<Record<RoomPicture, string>>;
+
 /** Floor and walls are seen at a slant from the camera of the map: sharper there. */
 const ANISOTROPY = 4;
 
 /** Decodes one picture, null without its file or when it cannot be decoded. */
-async function decodePicture(key: RoomPicture): Promise<Texture | null> {
-  const data = LIVING_ROOM_PICTURE_DATA[key];
+async function decodePicture(key: RoomPicture, pictures: RoomPictureData): Promise<Texture | null> {
+  const data = pictures[key];
   // Outside a browser, as in the tests, there is nothing to decode a picture.
   if (!data || typeof Image === "undefined") return null;
   const image = new Image();
@@ -153,12 +157,17 @@ export function samplePictures(
   return sampled;
 }
 
-/** Decodes the pictures of these keys. A key without a picture is missing from the result. */
+/**
+ * Decodes the pictures of these keys from the pictures of the room and `more`, such as those of the
+ * decorations of December. A key without a picture is missing from the result.
+ */
 export async function loadRoomPictures(
   keys: Iterable<RoomPicture>,
+  more: RoomPictureData = {},
 ): Promise<Map<RoomPicture, Texture>> {
   const wanted = [...new Set(keys)];
-  const textures = await Promise.all(wanted.map(decodePicture));
+  const pictures = { ...LIVING_ROOM_PICTURE_DATA, ...more };
+  const textures = await Promise.all(wanted.map((key) => decodePicture(key, pictures)));
   const found = new Map<RoomPicture, Texture>();
   wanted.forEach((key, index) => {
     const texture = textures[index];

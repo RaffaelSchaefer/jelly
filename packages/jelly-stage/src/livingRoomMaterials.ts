@@ -35,6 +35,7 @@ import lightShader from "./shaders/roomLight.glsl?raw";
 import surfaceFragmentShader from "./shaders/roomSurface.frag.glsl?raw";
 import surfaceVertexShader from "./shaders/roomSurface.vert.glsl?raw";
 import tvFragmentShader from "./shaders/roomTv.frag.glsl?raw";
+import tvFireShader from "./shaders/roomTvFire.glsl?raw";
 import vertexShader from "./shaders/room.vert.glsl?raw";
 
 /** 1 while the room moves, 0 with reduced motion. Every moving material of a room reads it. */
@@ -43,7 +44,8 @@ export interface Lively {
 }
 
 const SCREEN_SHADERS: Record<RoomScreen, string> = {
-  tv: tvFragmentShader,
+  // The fireplace of winter comes first: the TV shows it instead of its game then.
+  tv: `${tvFireShader}\n${tvFragmentShader}`,
   monitor: monitorFragmentShader,
   // The game comes first: the screen of the cabinet shows it while one runs.
   arcade: `${arcadeGameShader}\n${arcadeFragmentShader}`,
@@ -52,6 +54,7 @@ const SCREEN_SHADERS: Record<RoomScreen, string> = {
 
 const MOTION_DEFINES: Record<GlowMotion, string> = {
   twinkle: "TWINKLE",
+  sparkle: "SPARKLE",
   breathe: "BREATHE",
   flow: "FLOW",
 };
@@ -143,17 +146,40 @@ export function createRoomGlow(source: MeshStandardMaterial): MeshBasicMaterial 
   return new MeshBasicMaterial({ color: source.color.clone(), toneMapped: false });
 }
 
+/** What the screens and the moving glows of a room share. */
+export interface ScreenRoom {
+  lively: Lively;
+  use: RoomUse;
+  /** Snow behind the window, a fire on the TV and snow in the game of the arcade. */
+  winter: boolean;
+}
+
+/** The screens that look different in winter. The monitors stay as they are. */
+const WINTRY_SCREENS: readonly RoomScreen[] = ["sky", "tv", "arcade"];
+
+/** Returns the defines of a screen: the slots of the game on the arcade, and `WINTER` in winter. */
+function listScreenDefines(screen: RoomScreen, winter: boolean): Record<string, string> {
+  const defines: Record<string, string> = screen === "arcade" ? { ...ARCADE_DEFINES } : {};
+  if (winter && WINTRY_SCREENS.includes(screen)) defines.WINTER = "";
+  return defines;
+}
+
 /**
  * Creates the material of self-lit parts that move: they twinkle, breathe or let colors flow. The
- * shade of the lamp breathes only while the lamp burns (`use.uLamp`).
+ * shade of the lamp breathes only while the lamp burns (`use.uLamp`), the bulbs of the tree sparkle
+ * on their own clock (`use.uTreeTime`). In winter the twinkling bulbs shine in their own colors
+ * rather than whitish.
  */
-export function createRoomMotion(motion: GlowMotion, lively: Lively, use: RoomUse): ShaderMaterial {
+export function createRoomMotion(motion: GlowMotion, room: ScreenRoom): ShaderMaterial {
+  const defines: Record<string, string> = { [MOTION_DEFINES[motion]]: "" };
+  if (room.winter && (motion === "twinkle" || motion === "sparkle")) defines.WINTER = "";
   return new ShaderMaterial({
-    defines: { [MOTION_DEFINES[motion]]: "" },
+    defines,
     uniforms: {
       uTime: VENUE_TIME,
-      uLively: lively,
-      uLamp: use.uLamp,
+      uTreeTime: room.use.uTreeTime,
+      uLively: room.lively,
+      uLamp: room.use.uLamp,
       uColors: { value: listGlowColors() },
     },
     vertexShader,
@@ -169,15 +195,14 @@ export function createRoomMotion(motion: GlowMotion, lively: Lively, use: RoomUs
 export function createRoomScreen(
   screen: RoomScreen,
   source: MeshStandardMaterial,
-  lively: Lively,
-  use: RoomUse,
+  room: ScreenRoom,
 ): ShaderMaterial {
   return new ShaderMaterial({
-    defines: screen === "arcade" ? ARCADE_DEFINES : {},
+    defines: listScreenDefines(screen, room.winter),
     uniforms: {
-      ...use,
+      ...room.use,
       uTime: VENUE_TIME,
-      uLively: lively,
+      uLively: room.lively,
       uBase: { value: source.color.clone() },
       uColors: { value: listGlowColors() },
     },

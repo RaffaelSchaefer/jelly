@@ -10,7 +10,9 @@ import {
   isInkedGlow,
   isObjectNamed,
   MATTE_FINISH,
+  pickWinterBulb,
   readMaterialKey,
+  WINTER_BULB_COLORS,
 } from "./livingRoomLayout.ts";
 
 test("materials are drawn by their names, and an unknown one stays a matte surface", () => {
@@ -61,4 +63,12 @@ test("objects are named exactly or as copies, and solid glows keep their ink", (
   assert.ok(isInkedGlow("corner_can_mint_body"));
   assert.ok(isInkedGlow("lamp_shade"));
   assert.ok(!isInkedGlow("garland_bulb.003"));
+});
+
+test("in winter the bulbs take turns in the colors of Christmas, no two neighbours alike", () => {
+  const colors = Array.from({ length: 16 }, (_, index) => pickWinterBulb(index));
+  assert.deepEqual(new Set(colors), new Set(WINTER_BULB_COLORS));
+  for (let index = 1; index < colors.length; index++) {
+    assert.notEqual(colors[index], colors[index - 1]);
+  }
 });

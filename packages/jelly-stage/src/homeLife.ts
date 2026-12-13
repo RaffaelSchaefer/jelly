@@ -7,7 +7,8 @@
  * sits there a while and comes back. A wish of the page (`StageView.sendResident`) sends it to a place
  * or onto the rug at once. It stays there for a quiet while, then its own life takes over again from
  * where the wish left it. With reduced motion it has no life of its own: it stays where it is sent,
- * and without a wish in the middle of its rug. Only a wish to the lamp switches the lamp.
+ * and without a wish in the middle of its rug. Only a wish to the lamp switches the lamp. In winter
+ * its own life also visits the tree of December, the rest of the year it does not know it.
  *
  * @module
  */
@@ -25,7 +26,7 @@ import {
   type HomeStay,
 } from "./homePaths.ts";
 import { measureFall } from "./leaping.ts";
-import { HOME_PLACES, ROOM_PLACES, type HomePlaceKey } from "./livingRoomPlaces.ts";
+import { listHomePlaces, ROOM_PLACES, type HomePlaceKey } from "./livingRoomPlaces.ts";
 import { calculateRandomValue } from "./random.ts";
 import { findMovePosition } from "./walking.ts";
 
@@ -43,16 +44,27 @@ export const LIFE = {
   seed: 0x6c696665,
 };
 
-/** The places it goes to by itself. The lamp only switches when the page asks. */
-const OWN_PLACES = HOME_PLACES.filter((place) => !ROOM_PLACES[place].switchesLamp);
+/**
+ * The places it goes to by itself, all year and in winter. The lamp only switches when the page
+ * asks. With the tree the list is one longer, so the same draw may pick another place in December.
+ */
+const OWN_PLACES = {
+  allYear: listHomePlaces(false).filter((place) => !ROOM_PLACES[place].switchesLamp),
+  winter: listHomePlaces(true).filter((place) => !ROOM_PLACES[place].switchesLamp),
+};
 
 /** What the page asks for: a place, or a spot on the rug, null for its middle. */
 export type HomeGoal = { place: HomePlaceKey } | { rug: FloorPoint | null };
 
-/** The moment a wish is made: the clock in milliseconds and whether motion is reduced. */
-export interface LifeClock {
-  time: number;
+/** How the resident lives: whether motion is reduced, and whether it is winter, with the tree. */
+export interface LifeMode {
   reducedMotion: boolean;
+  winter?: boolean;
+}
+
+/** The moment a wish is made: the clock in milliseconds, and how the resident lives. */
+export interface LifeClock extends LifeMode {
+  time: number;
 }
 
 /** A wish of the page, with where the resident was when it set off. */
@@ -89,23 +101,28 @@ function nameStay(stay: HomeStay): string {
 }
 
 /** Returns where the resident's own life puts it in a stretch, and since when it is there. */
-function findOwnStay(playerId: number, stretch: number): { stay: HomeStay; since: number } {
+function findOwnStay(
+  playerId: number,
+  stretch: number,
+  winter: boolean,
+): { stay: HomeStay; since: number } {
   const { stretchMs, stretches, visitFrom, visitChance, seed } = LIFE;
   const cycle = Math.floor(stretch / stretches);
   const slot = stretch - cycle * stretches;
   const visits = calculateRandomValue(playerId, seed + 2 * cycle) < visitChance;
   if (visits && slot >= visitFrom) {
     const pick = calculateRandomValue(playerId, seed + 2 * cycle + 1);
-    const place = OWN_PLACES[Math.floor(pick * OWN_PLACES.length)] ?? OWN_PLACES[0]!;
+    const places = winter ? OWN_PLACES.winter : OWN_PLACES.allYear;
+    const place = places[Math.floor(pick * places.length)] ?? places[0]!;
     return { stay: { place }, since: (cycle * stretches + visitFrom) * stretchMs };
   }
   return { stay: { spot: findWanderSpot(playerId, stretch) }, since: stretch * stretchMs };
 }
 
 /** Returns the leg of the resident's own life at a time: from its last stay to the one now. */
-function planOwnTurn(playerId: number, time: number, lampOn: boolean): HomeTurn {
-  const now = findOwnStay(playerId, Math.floor(time / LIFE.stretchMs));
-  const before = findOwnStay(playerId, Math.floor((now.since - 1) / LIFE.stretchMs));
+function planOwnTurn(playerId: number, time: number, lampOn: boolean, winter: boolean): HomeTurn {
+  const now = findOwnStay(playerId, Math.floor(time / LIFE.stretchMs), winter);
+  const before = findOwnStay(playerId, Math.floor((now.since - 1) / LIFE.stretchMs), winter);
   const leg = planLeg(playerId, before.stay, now.stay, { at: now.since });
   return { leg, lampOn, key: `own:${now.since}` };
 }
@@ -143,21 +160,23 @@ export function planTurn(
   playerId: number,
   wish: HomeWish | null,
   time: number,
-  reducedMotion: boolean,
+  mode: LifeMode,
 ): HomeTurn {
+  const { reducedMotion } = mode;
+  const winter = mode.winter === true;
   if (!wish) {
-    if (!reducedMotion) return planOwnTurn(playerId, time, true);
+    if (!reducedMotion) return planOwnTurn(playerId, time, true, winter);
     const still = rugMiddle();
     return { leg: planLeg(playerId, still, still, { at: 0 }), lampOn: true, key: "still" };
   }
-  if (time < wish.at) return planTurn(playerId, wish.before, time, reducedMotion);
+  if (time < wish.at) return planTurn(playerId, wish.before, time, mode);
   // Sent by the page, it hurries.
   const leg = planLeg(playerId, wish.from, wish.to, { at: wish.at, speed: HURRY_SPEED });
   const wished = { leg, lampOn: wish.lampOn, key: `wish:${wish.at}:${nameStay(wish.to)}` };
   const end = findWishEnd(wish);
   if (reducedMotion || time < end) return wished;
   const lampOn = readLamp(wished, end);
-  const own = planOwnTurn(playerId, time, lampOn);
+  const own = planOwnTurn(playerId, time, lampOn, winter);
   if (own.leg.startAt > end) return own;
   // The first leg of its own life starts where the wish left it.
   const back = planLeg(playerId, wish.to, own.leg.to, { at: end });
@@ -197,9 +216,10 @@ export function makeWish(
   playerId: number,
   last: HomeWish | null,
   goal: HomeGoal,
-  { time, reducedMotion }: LifeClock,
+  clock: LifeClock,
 ): HomeWish {
-  const turn = planTurn(playerId, last, time, reducedMotion);
+  const { time } = clock;
+  const turn = planTurn(playerId, last, time, clock);
   const heading = placeOf(turn.leg.to);
   const isOnItsWay = time < turn.leg.arriveAt && turn.key.startsWith("wish:");
   if (last && isOnItsWay && "place" in goal && goal.place === heading) return last;

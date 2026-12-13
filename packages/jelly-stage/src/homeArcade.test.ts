@@ -52,7 +52,7 @@ function createHome(now = START) {
   /** Moves the resident and the game one frame on, as `viewFrame.ts` does. */
   const step = () => {
     clock.now += clock.seconds * 1000;
-    planResident(home.resident, ID, clock.now, false);
+    planResident(home.resident, ID, clock.now, { reducedMotion: false });
     const frame: ArcadeFrame = { camera, playerId: ID, ...clock, reducedMotion: false };
     const cue = stepHomeArcade(home, frame);
     const seat = { time: clock.now / 1000, seconds: clock.seconds, reducedMotion: false, cue };

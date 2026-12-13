@@ -54,6 +54,7 @@ COSMETICS = [
     ("nail-sword", "Hände"),
     ("bfg", "Hände"),
     ("wizard-hat", "Kopf"),
+    ("santa-hat", "Kopf"),
 ]
 ROOT = "Cosmetics"
 REFERENCE = "Referenz"

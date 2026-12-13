@@ -73,6 +73,8 @@ const BEATS: Partial<Record<HomePlaceKey, readonly BeatRule[]>> = {
   pouf: [{ key: "sleep", afterMs: 7000, seconds: 14, everyMs: 28_000 }],
   // It cuddles the plush jelly.
   plush: [{ key: "love", afterMs: 2500, seconds: 3, everyMs: 12_000 }],
+  // It looks up at the tree of December, and now and then its star makes it cheer.
+  tree: [{ key: "cheer", afterMs: 4000, seconds: 3, everyMs: 15_000 }],
 };
 
 /** Creates a moment to write into, so reading one every frame allocates nothing. */

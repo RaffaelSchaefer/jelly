@@ -19,7 +19,7 @@ This writes `blender/cosmetics.blend` with:
   `pixel-glasses`, `hood`, `crown`, `golden-cup`, `sprout`, `schnoerbi-mask`, `long-schnoerbi`, `goose`, `bandana`,
   `bell-collar`, `knit-scarf`, `snail-shell`, `mini-backpack`, `fairy-wings`, `bat-wings`, `chicken`, `piercings`, `ogre-ears`,
   `kamina-glasses`, `cat-ears`, `cyber-cat-ears`, `cat-whiskers`, `kitten`, `yarn-ball`, `cat-paws`, `cat-tail`,
-  `nasal-helmet`, `kite-shield`, `octopus`, `hollow-helmet`, `nail-sword`, `bfg`, `wizard-hat`). The collection name is the id.
+  `nasal-helmet`, `kite-shield`, `octopus`, `hollow-helmet`, `nail-sword`, `bfg`, `wizard-hat`, `santa-hat`). The collection name is the id.
 
 Open the file. If Blender asks about running Python scripts, allow it once for this file: that
 registers the **Cosmetics** tab in the 3D view's side bar (N).

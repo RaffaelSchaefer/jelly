@@ -2,7 +2,9 @@
  * Die Karte ohne LAN in der Browser-Vorschau. `map.html#home` zeigt von Anfang an das Wohnzimmer
  * mit dem eigenen Jelly. Mit einem Platz dahinter geht es gleich dorthin, etwa `#home-couch` oder
  * `#home-lampe` ({@link PREVIEW_PLACES}). `#home-spiel` schickt es an den Automaten und startet
- * dort gleich ein Spiel, wie ein Druck auf die Leertaste (`homeGame.ts`).
+ * dort gleich ein Spiel, wie ein Druck auf die Leertaste (`homeGame.ts`). `#home-winter` zeigt das
+ * Wohnzimmer im Winter, `#home-baum` dazu das Jelly am Weihnachtsbaum, `?winter=1` und `?winter=0`
+ * schalten den Winter an jedem Hash an und aus ({@link previewWinter}).
  * `window.jellyMap.readHome()` nennt für Aufnahmen per DevTools-Protokoll, wie weit der Läufer ist
  * und den Seed seines Kurses. `map.html#lan-ende` beginnt in der Halle, die LAN endet nach
  * {@link LAN_ENDS.runsMs} und beginnt nach {@link LAN_ENDS.pauseMs} wieder, immer im Wechsel. Wie
@@ -22,6 +24,8 @@ const WATCH_MS = 250;
 const HASH_HOME = "#home";
 const HASH_LAN_ENDS = "#lan-ende";
 const HASH_GAME = "#home-spiel";
+/** Hashes, die den Winter erzwingen: Den Baum gibt es nur im Winter. */
+const WINTER_HASHES = ["#home-winter", "#home-baum"];
 
 /** Die Plätze der Vorschau hinter `#home-`, auf Deutsch wie die übrigen Hashes. */
 export const PREVIEW_PLACES: Record<string, HomePlaceKey> = {
@@ -34,6 +38,7 @@ export const PREVIEW_PLACES: Record<string, HomePlaceKey> = {
   nickerchen: "pouf",
   pluesch: "plush",
   spiel: "arcade",
+  baum: "tree",
 };
 
 /** Der Platz, zu dem das Jelly bei diesem Hash gleich geht, `null` für keinen. */
@@ -45,6 +50,17 @@ export function previewPlaceOf(hash: string): HomePlaceKey | null {
 /** Ob das Jelly bei diesem Hash am Automaten gleich ein Spiel startet. */
 export function previewStartsGame(hash: string): boolean {
   return hash === HASH_GAME;
+}
+
+/**
+ * Ob die Vorschau den Winter erzwingt: `?winter=1` an, `?winter=0` aus, `#home-winter` und
+ * `#home-baum` an. Sonst `null`, dann gilt der Kalender (`isWinter` in `home.ts`).
+ */
+export function previewWinter(hash: string, search: string): boolean | null {
+  const forced = new URLSearchParams(search).get("winter");
+  if (forced === "1") return true;
+  if (forced === "0") return false;
+  return WINTER_HASHES.includes(hash) ? true : null;
 }
 
 /** Was die Vorschau über die LAN weiß. */

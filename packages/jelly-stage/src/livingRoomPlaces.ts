@@ -9,6 +9,9 @@
  * door on its edge, from where the way to the place is free, so a walk from place to place goes from
  * door to door through the open middle and never through the furniture.
  *
+ * The tree of December (`livingRoomWinter.glb`) is a place in winter only ({@link WINTER_PLACES}):
+ * the rest of the year no life, click, marker or page knows it, see {@link listHomePlaces}.
+ *
  * @module
  */
 
@@ -27,8 +30,24 @@ export const HOME_PLACES = [
   "plush",
 ] as const;
 
+/** The places that stand only in winter, with the decorations of December, after the others. */
+export const WINTER_PLACES = ["tree"] as const;
+
 /** A place of the room where the resident can be. */
-export type HomePlaceKey = (typeof HOME_PLACES)[number];
+export type HomePlaceKey = (typeof HOME_PLACES)[number] | (typeof WINTER_PLACES)[number];
+
+const ALL_YEAR: readonly HomePlaceKey[] = HOME_PLACES;
+const IN_WINTER: readonly HomePlaceKey[] = [...HOME_PLACES, ...WINTER_PLACES];
+
+/** Lists the places of the room in a season: in winter the tree of December, too. */
+export function listHomePlaces(winter: boolean): readonly HomePlaceKey[] {
+  return winter ? IN_WINTER : ALL_YEAR;
+}
+
+/** Reports whether a place stands in a season: the tree only in winter. */
+export function isPlaceOpen(place: HomePlaceKey, winter: boolean): boolean {
+  return listHomePlaces(winter).includes(place);
+}
 
 /** A box a click picks a place by: a turned rectangle on the floor, from `low` up to `high`. */
 export interface PlaceBox extends Placement {
@@ -85,6 +104,12 @@ const SEAT_BOX = { width: 2.48, depth: 3.15, turn: COUCH_FACING, low: 0, high: 2
 /** A beanbag is round, its box the square around it. */
 const BEANBAG_BOX = { width: 2.55, depth: 2.55, turn: 0, low: 0, high: 1.3 };
 
+/**
+ * How the box of the arcade cabinet is turned. The round tree beside it gets a square turned alike,
+ * which ends right before the cabinet's box, so a click on either never finds the other.
+ */
+const ARCADE_TURN = 1.021;
+
 /** Every place of the room. */
 export const ROOM_PLACES: Record<HomePlaceKey, RoomPlace> = {
   // The front seat of the couch, the one with the best view of the TV.
@@ -136,7 +161,14 @@ export const ROOM_PLACES: Record<HomePlaceKey, RoomPlace> = {
     squash: 0,
     lean: -0.06,
     boxes: [
-      { middle: { x: 8.43, z: -6.04 }, width: 1.89, depth: 1.82, turn: 1.021, low: 0, high: 3.8 },
+      {
+        middle: { x: 8.43, z: -6.04 },
+        width: 1.89,
+        depth: 1.82,
+        turn: ARCADE_TURN,
+        low: 0,
+        high: 3.8,
+      },
     ],
   },
   // On the back seat of the couch, up against its back, looking out of the window above it.
@@ -192,6 +224,28 @@ export const ROOM_PLACES: Record<HomePlaceKey, RoomPlace> = {
     boxes: [
       { middle: { x: 7.43, z: -0.37 }, width: 1.2, depth: 1.2, turn: 0, low: 1.1, high: 2.6 },
       { middle: { x: 7.72, z: 1.06 }, ...SEAT_BOX },
+    ],
+  },
+  // In winter only: on the floor in front of the tree, between the gifts, looking up at its star.
+  tree: {
+    object: "tree_body",
+    spot: { x: 5.6, y: 0, z: -5.1 },
+    mark: { x: 5.6, y: 0.03, z: -5.1 },
+    approach: { x: 5.6, z: -5.1 },
+    door: { x: 4.4, z: -5.3 },
+    look: { x: 6.5, z: -6.63 },
+    // It sits down on the floor, leaning back to look up at the star.
+    squash: 0.1,
+    lean: 0.12,
+    boxes: [
+      {
+        middle: { x: 6.46, z: -6.63 },
+        width: 2.2,
+        depth: 2.1,
+        turn: ARCADE_TURN,
+        low: 0,
+        high: 3.7,
+      },
     ],
   },
 };

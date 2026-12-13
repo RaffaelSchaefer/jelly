@@ -52,6 +52,7 @@ export type PreviewView =
   | "arcade"
   | "shelf"
   | "beanbags"
+  | "tree"
   | "place"
   | "screen";
 
@@ -65,6 +66,8 @@ export interface LivingRoomPreviewOptions {
   reducedMotion: boolean;
   /** The optimized rendering mode of the app. */
   optimized?: boolean;
+  /** The winter look of December. */
+  winter?: boolean;
   /** False hides the ink outlines, to compare. */
   outlines?: boolean;
   /** Measures once how long a frame takes the GPU, see {@link PreviewStats.frameMs}. */
@@ -116,6 +119,8 @@ const CLOSE_VIEWS: Record<Exclude<PreviewView, MapView | "place" | "screen">, Cl
   arcade: { at: { x: 3.4, y: 3.4, z: -1.2 }, look: { x: 8.4, y: 2.2, z: -6 }, fov: 55 },
   shelf: { at: { x: -4.6, y: 4.6, z: -3.2 }, look: { x: -8, y: 3.6, z: -7.4 }, fov: 55 },
   beanbags: { at: { x: -1.2, y: 3.6, z: 11.5 }, look: { x: -5.6, y: 0.9, z: 5.2 }, fov: 50 },
+  // The tree of December with its gifts, between the TV wall and the arcade.
+  tree: { at: { x: 1.8, y: 3.2, z: -0.6 }, look: { x: 6.3, y: 1.8, z: -6.4 }, fov: 55 },
 };
 /** `place` looks at the seated jelly from this far in front of it and this high, at its middle. */
 const PLACE_VIEW = { distance: 5.5, height: 2.4, middle: 1.1, fov: 50 };
@@ -299,7 +304,7 @@ async function buildParts(options: LivingRoomPreviewOptions): Promise<PreviewPar
   stage.scene.remove(stage.floor);
   stage.renderer.info.autoReset = false;
   const started = performance.now();
-  const room = await loadLivingRoom({ optimized: options.optimized === true });
+  const room = await loadLivingRoom({ optimized: options.optimized, winter: options.winter });
   const loadMs = performance.now() - started;
   if (options.outlines === false) {
     room.root.traverse((object) => {

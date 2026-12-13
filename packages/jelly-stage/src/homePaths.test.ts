@@ -14,9 +14,12 @@ import {
   planLeg,
   type HomeStay,
 } from "./homePaths.ts";
-import { HOME_PLACES, ROOM_PLACES } from "./livingRoomPlaces.ts";
+import { listHomePlaces, ROOM_PLACES } from "./livingRoomPlaces.ts";
 import { findArrival, findMovePosition } from "./walking.ts";
 import { measureDistance, toFloorPoint } from "./world.ts";
+
+/** Every place, the tree of December among them. */
+const PLACES = listHomePlaces(true);
 
 const ID = 7;
 const START = 1_795_000_000_000;
@@ -38,7 +41,7 @@ test("the paths count with the height of the jelly of the stage", () => {
 });
 
 test("a leg to a seat walks to its approach, then hops on in the time a jump takes", () => {
-  for (const place of HOME_PLACES) {
+  for (const place of PLACES) {
     const { spot, approach } = ROOM_PLACES[place];
     const leg = planLeg(ID, RUG, { place }, { at: START });
     const { points } = leg.move;
@@ -57,8 +60,8 @@ test("a leg to a seat walks to its approach, then hops on in the time a jump tak
 });
 
 test("between doors the way stays in the open middle, so it never crosses furniture", () => {
-  for (const from of HOME_PLACES) {
-    for (const to of HOME_PLACES) {
+  for (const from of PLACES) {
+    for (const to of PLACES) {
       if (from === to) continue;
       const points = listPoints({ place: from }, { place: to });
       // From the spot over approach and door, then through the middle, then door, approach, spot.
@@ -79,7 +82,7 @@ test("between doors the way stays in the open middle, so it never crosses furnit
 });
 
 test("every door lies in the open middle, and so does every spot of the rug", () => {
-  for (const place of HOME_PLACES) assert.ok(isInCore(ROOM_PLACES[place].door), place);
+  for (const place of PLACES) assert.ok(isInCore(ROOM_PLACES[place].door), place);
   assert.ok(isInCore(locateStay(RUG)));
 });
 

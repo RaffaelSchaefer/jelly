@@ -43,6 +43,7 @@ export const COSMETIC_MODEL_KEYS: readonly string[] = [
   "party-hat",
   "piercings",
   "pixel-glasses",
+  "santa-hat",
   "schnoerbi-mask",
   "snail-shell",
   "sprout",

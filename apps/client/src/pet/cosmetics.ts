@@ -29,7 +29,8 @@ export interface Cosmetic {
 /**
  * Alle Cosmetics, die die App darstellen kann. `golden-cup` gibt es nur als Auszeichnung,
  * `party-hat` und `bat-wings` über Event-Codes. `wizard-hat` leiht der Server für ein paar Minuten
- * dem Jelly, das ihn dem Zauberer im Shop geklaut hat.
+ * dem Jelly, das ihn dem Zauberer im Shop geklaut hat. `santa-hat` trägt jedes Jelly, aber nur im
+ * Dezember.
  */
 export const COSMETICS: Cosmetic[] = [
   { id: "headset", name: "Headset", slot: "head", icon: "teddyheadset" },
@@ -37,6 +38,7 @@ export const COSMETICS: Cosmetic[] = [
   { id: "beanie", name: "Mütze", slot: "head", icon: "beanie" },
   { id: "sprout", name: "Spross", slot: "head", icon: "sprout" },
   { id: "party-hat", name: "Party-Hut", slot: "head", icon: "partyhat" },
+  { id: "santa-hat", name: "Weihnachtsmütze", slot: "head", icon: "santahat" },
   { id: "pixel-glasses", name: "Pixel-Brille", slot: "face", icon: "glasses" },
   { id: "schnoerbi-mask", name: "Schnörbi-Maske", slot: "face", icon: "mask" },
   { id: "hood", name: "Kapuze", slot: "head", icon: "hood" },
@@ -134,5 +136,6 @@ export function unlockLabel(id: string, catalog: Catalog) {
   if (entry?.unlock === "shop" && entry.price !== undefined) return coinLabel(entry.price);
   if (entry?.unlock === "event") return "Bei einem Event";
   if (entry?.unlock === "award") return "Von der Orga";
+  if (entry?.unlock === "season") return "Im Dezember gratis";
   return "Nicht freischaltbar";
 }

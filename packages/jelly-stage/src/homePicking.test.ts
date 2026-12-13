@@ -6,7 +6,7 @@ import type { PlaceBox } from "./livingRoomPlaces.ts";
 import type { ScenePoint } from "./world.ts";
 
 import { findPlaceAnchor, measureHit, pickPlace } from "./homePicking.ts";
-import { HOME_PLACES, ROOM_PLACES } from "./livingRoomPlaces.ts";
+import { HOME_PLACES, listHomePlaces, ROOM_PLACES } from "./livingRoomPlaces.ts";
 
 /** A camera of the map: high in front of the room, looking down at the middle. */
 const CAMERA: ScenePoint = { x: 0, y: 26, z: 22 };
@@ -41,14 +41,15 @@ test("a ray meets a turned box where it enters, and misses it beside it or behin
 });
 
 test("the camera of the map picks every place at the top of each of its boxes", () => {
-  for (const place of HOME_PLACES) {
+  for (const place of listHomePlaces(true)) {
     const tops = ROOM_PLACES[place].boxes.map(({ middle, high }) => ({
       ...middle,
       y: high - 0.05,
     }));
     const anchor = findPlaceAnchor(place);
     for (const target of [...tops, { ...anchor, y: anchor.y - 0.05 }]) {
-      assert.equal(pickPlace(aimAt(target))?.place, place, `${place} at ${JSON.stringify(target)}`);
+      const hit = pickPlace(aimAt(target), true);
+      assert.equal(hit?.place, place, `${place} at ${JSON.stringify(target)}`);
     }
   }
 });
@@ -59,6 +60,14 @@ test("the open middle of the room picks no place", () => {
     { x: -3, y: 0, z: -3 },
     { x: 3, y: 0, z: 2 },
   ]) {
-    assert.equal(pickPlace(aimAt(target)), null);
+    assert.equal(pickPlace(aimAt(target), true), null);
   }
+});
+
+test("the tree of December is a place in winter only", () => {
+  const { middle, high } = ROOM_PLACES.tree.boxes[0]!;
+  const top = { ...middle, y: high - 0.05 };
+  assert.equal(pickPlace(aimAt(top), true)?.place, "tree");
+  assert.equal(pickPlace(aimAt(top), false)?.place ?? null, null);
+  assert.ok(!HOME_PLACES.includes("tree" as never), "the year round places keep their eight");
 });

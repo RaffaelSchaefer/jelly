@@ -1,10 +1,13 @@
 // Self-lit parts of the living room that move, fragment shader. A define picks the motion: TWINKLE
 // lets the bulbs of the garland blink each at its own pace like the fairy lights of the lounge,
-// BREATHE lets the lamp swell and ebb slowly, FLOW runs the glow colors along LED strips and fans
+// SPARKLE the bulbs of the tree alike on a clock of their own, which runs faster while the resident
+// sits at the tree, BREATHE lets the lamp swell and ebb slowly, FLOW runs the glow colors along LED strips and fans
 // like the LEDs of the hall. uLively is 0 with reduced motion: then all of it stands still and evenly
 // lit.
 
 uniform float uTime;
+// The clock of the tree's bulbs in seconds, see uTreeTime in livingRoomReactions.ts.
+uniform float uTreeTime;
 uniform float uLively;
 // 1 while the floor lamp burns: its shade glows. Off, it keeps a little of its color.
 uniform float uLamp;
@@ -14,9 +17,15 @@ varying vec3 vColor;
 varying float vSeed;
 
 // Rounds per second through dark and lit, as the twinkling bulbs of bulbs.ts, and how lit every bulb
-// stays with reduced motion.
+// stays with reduced motion. A lit bulb shines this much whiter than its color, in winter (WINTER)
+// less, so red and green stay the colors of Christmas.
 const float BLINK_RATE = 0.35;
 const float STILL_LIGHT = 0.8;
+#ifdef WINTER
+const float WHITE_SHINE = 0.12;
+#else
+const float WHITE_SHINE = 0.45;
+#endif
 // Breaths per second of the lamp, how far it swells and ebbs around its color, and how much of it
 // stays when it is off.
 const float BREATH_RATE = 0.12;
@@ -26,12 +35,17 @@ const float SHADE_OFF = 0.32;
 const float WAVE_LENGTH = 6.0;
 const float FLOW_SPEED = 0.15;
 
-#if defined(TWINKLE)
+#if defined(TWINKLE) || defined(SPARKLE)
 // A lit bulb shines almost white, a dark one keeps a little of its color, as in bulb.frag.glsl.
 vec3 shine() {
-  float light = 0.5 + 0.5 * cos(6.2831853 * (vSeed - uTime * BLINK_RATE));
+  #ifdef SPARKLE
+  float clock = uTreeTime;
+  #else
+  float clock = uTime;
+  #endif
+  float light = 0.5 + 0.5 * cos(6.2831853 * (vSeed - clock * BLINK_RATE));
   light = mix(STILL_LIGHT, light, uLively);
-  return mix(vColor * 0.35, mix(vColor, vec3(1.0), 0.45), smoothstep(0.25, 0.75, light));
+  return mix(vColor * 0.35, mix(vColor, vec3(1.0), WHITE_SHINE), smoothstep(0.25, 0.75, light));
 }
 #elif defined(BREATHE)
 vec3 shine() {

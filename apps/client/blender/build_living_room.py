@@ -3,12 +3,15 @@ has no layout any more. A TV corner with sideboard, console and speakers that th
 gaming nook with desk, PC and chair, an arcade cabinet, a window with a night sky, beanbags and what
 is left of the LAN (a crate with cables, pizza boxes, cans).
 
-    blender --background --factory-startup --python blender/build_living_room.py -- [--export] [--check] [--preview out.png] [--paint folder]
+    blender --background --factory-startup --python blender/build_living_room.py -- [--export] [--check] [--preview out.png [--winter]] [--paint folder]
 
-    --export           write packages/jelly-stage/src/livingRoom.glb
-    --check            build, measure the GLB (exported to a temporary folder unless --export ran) and
-                       exit 1 past the budget or when something stands in the free middle
-    --preview out.png  render the room from above the open front (EEVEE)
+    --export           write packages/jelly-stage/src/livingRoomWinter.glb, and livingRoom.glb only when
+                       the room really changed (see below)
+    --check            build, measure both GLBs (exported to a temporary folder unless --export ran) and
+                       exit 1 past a budget, when something stands in the free middle, when the winter
+                       stands in or next to the walkway or cuts into the room, or when the room differs
+                       from livingRoom.glb
+    --preview out.png  render the room from above the open front (EEVEE), with `--winter` decorated
 
 Like the news title it needs no .blend: every run builds the scene `LivingRoom` from the numbers
 below. In an open Blender, run the file from the text editor to rebuild that scene in place.
@@ -32,32 +35,65 @@ them, as it lets colours flow along the `led` strips (u runs along the strip). T
 reads them only for its own preview, after the export, and shows a flat colour (`STAND_IN`) for each
 that does not exist yet.
 
+Blender's bmesh operators number vertices and faces differently from run to run, and the exporter
+writes triangles in that order, so two builds of the room never give the same bytes, though the same
+shapes. `signature` reads a GLB without that order (nodes, materials, triangles with their positions
+and UVs, no normals), and `--export` keeps livingRoom.glb byte for byte while the signature of the
+build matches it. The winter is settled to a fixed order (`settle`), so its GLB comes out the same on
+every run.
+
+December gets its own model, `winter.py`: built after the room in the same frame, on its own root
+`winter`, exported to livingRoomWinter.glb with its own atlas `atlas_winter.webp` and its own budget
+(`WINTER_BUDGET`, vertices as the GLB counts them, split at seams). It never touches an atlas of the
+room. `--check` keeps it out of `HOME_CORE` (the open middle of `livingRoomPlaces.ts`) and a jelly's
+width (`CORE_MARGIN`) away from it, but for what hangs on furniture that stands nearer (`HANGING`), and
+lets it touch the room only where `CONTACTS` says so.
+
 The parts live in `living_room/`: `kit.py` (sizes, materials, building blocks) and one module per
 area (`AREAS`). Every area but the shell has one painted picture, its atlas `atlas_<area>.webp`: all
 its plain-coloured meshes share unique UVs (`unwrap`) and the material `room_atlas_<area>`. While an
 atlas does not exist, its area keeps its plain colours. `--paint folder` writes each area as a GLB
-for TextureCraft (`export_paint`), where the atlas is painted onto the model.
+for TextureCraft (`export_paint`), where the atlas is painted onto the model, the winter with
+`winter_guides.json` beside it.
 """
+import hashlib
 import json
 import math
 import os
+import shutil
+import struct
 import sys
 import tempfile
 
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True  # no __pycache__ next to the scripts
 
-from living_room import corner, desk, lounge, media, shell  # noqa: E402
+from living_room import corner, desk, lounge, media, shell, winter  # noqa: E402
 from living_room.kit import *  # noqa: E402, F403
 
 OUT = os.path.normpath(os.path.join(HERE, "..", "..", "..", "packages", "jelly-stage", "src", "livingRoom.glb"))
+WINTER_OUT = os.path.join(os.path.dirname(OUT), "livingRoomWinter.glb")
 
 
 BUDGET = {"bytes": 2_200_000, "vertices": 60_000}
+WINTER_BUDGET = {"bytes": 300_000, "vertices": 15_000}
+
+# `HOME_CORE` of livingRoomPlaces.ts in this frame: the open middle the resident walks through.
+CORE = {"x": (-4.3 / SCALE, 4.4 / SCALE), "y": (-3.6 / SCALE, 5.3 / SCALE)}
+
+# What a jelly bumps into keeps this far from `CORE` (CORE_BODY of livingRoomPlaces.test.ts), from its
+# lowest obstacle up to its height (LOWEST_OBSTACLE, JELLY_TALL there).
+CORE_MARGIN = {"gap": 0.85 / SCALE, "low": 0.3 / SCALE, "high": 2.33 / SCALE}
+# The stockings hang on the front of the sideboard, which itself stands only 0.91 from the core.
+HANGING = ("stocking_",)
+
+# Where the winter may touch the room: (prefix of a winter part, prefix of a room part).
+CONTACTS = (("pine_garland", "tv"), ("winter_garland_bows", "tv"), ("plush_santa", "lounge_plush_head"))
 
 
 def reset_scene():
@@ -98,7 +134,83 @@ def build():
         if obj.parent is None and obj != room:
             obj.parent = room
     add_stage(scene)
+    build_winter(scene)
     return scene
+
+
+def build_winter(scene):
+    """Builds the decorations after the room, so no name of the room changes, settles every mesh and
+    hangs them on the root `winter`. The groups they were built in go: their names would match the
+    stage's prefixes."""
+    before = set(scene.collection.all_objects)
+    STATE["area"] = "winter"
+    for part in winter.PARTS:
+        part()
+    STATE["area"] = None
+    made = [obj for obj in scene.collection.all_objects if obj not in before]
+    layer = scene.view_layers[0]
+    layer.update()
+    meshes = sorted((obj for obj in made if obj.type == "MESH"), key=lambda obj: obj.name)
+    for obj in meshes:
+        settle(obj, layer.depsgraph, place=not MATERIALS[obj.data.materials[0].name.removeprefix("room_")][2])
+    for obj in made:
+        if obj.type != "MESH":
+            bpy.data.objects.remove(obj, do_unlink=True)
+    unwrap(scene, "winter")
+    root = group("winter", (0, 0, 0))
+    root.scale = (SCALE,) * 3
+    for obj in meshes:
+        obj.parent = root
+
+
+def settle(obj, depsgraph, place=True):
+    """Bakes the modifiers (with `place` also the placement) into the mesh and numbers its vertices and
+    faces by where they lie, so the same shapes give the same mesh, normals and file on every run."""
+    baked = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph), depsgraph=depsgraph)
+    if place:
+        baked.transform(obj.matrix_world)
+    count = len(baked.vertices)
+    corners = np.empty(count * 3)
+    baked.vertices.foreach_get("co", corners)
+    corners = corners.reshape(-1, 3)
+    faces = [tuple(poly.vertices) for poly in baked.polygons]
+    around = [[] for _ in range(count)]
+    for face in faces:
+        centre = tuple(np.round(corners[list(face)].mean(axis=0), 5).tolist())
+        for index in face:
+            around[index].append(centre)
+    keys = [(tuple(np.round(corners[index], 5).tolist()), tuple(sorted(around[index]))) for index in range(count)]
+    assert len(set(keys)) == count, f"{obj.name}: two vertices in the same place"
+    order = sorted(range(count), key=keys.__getitem__)
+    number = {old: new for new, old in enumerate(order)}
+    faces = [tuple(number[index] for index in face) for face in faces]
+    faces = sorted(face[face.index(min(face)) :] + face[: face.index(min(face))] for face in faces)
+    mesh = bpy.data.meshes.new(obj.name)
+    mesh.from_pydata([tuple(corners[index]) for index in order], [], faces)
+    mesh.update()
+    mesh.polygons.foreach_set("use_smooth", [True] * len(faces))
+    for mat in baked.materials:
+        mesh.materials.append(mat)
+    old = obj.data
+    obj.modifiers.clear()
+    obj.data = mesh
+    for data in (old, baked):
+        if data.users == 0:
+            bpy.data.meshes.remove(data)
+    if place:
+        obj.parent = None
+        obj.matrix_world = Matrix.Identity(4)
+
+
+def winter_objects(scene):
+    root = scene.objects["winter"]
+    return {root, *root.children_recursive}
+
+
+def room_objects(scene):
+    """What livingRoom.glb holds: everything exported but the winter."""
+    cold = winter_objects(scene)
+    return {obj for obj in scene.collection.all_objects if obj.type in ("MESH", "FONT", "CURVE", "EMPTY") and obj not in cold}
 
 
 def paintable(scene, area):
@@ -265,18 +377,21 @@ def pack(members):
 
 def export_paint(scene, folder):
     """Writes each area as `<area>.glb` for TextureCraft: one material, so one texture set, and every
-    mesh named `<colour key>__<name>`, which arrive there as parts. `<area>.json` holds the colours."""
+    mesh named `<colour key>__<name>`, which arrive there as parts. `<area>.json` holds the colours.
+    The meshes are baked in the unscaled frame (`unwrap`), so they leave without their root."""
     os.makedirs(folder, exist_ok=True)
     layer = scene.view_layers[0]
     atlas = bpy.data.materials.new("atlas")
-    for area in ATLASES:
+    with open(os.path.join(folder, "winter_guides.json"), "w") as file:
+        json.dump(winter.GUIDES, file, indent=1)
+    for area in ATLASES + ("winter",):
         keep = {}
         for obj in paintable(scene, area):
             keep[obj] = (obj.name, obj.data.materials[0], obj.parent, obj.matrix_world.copy())
             obj.data.materials.clear()
             obj.data.materials.append(atlas)
             obj.parent = None
-            obj.matrix_world = keep[obj][3]
+            obj.matrix_world = Matrix.Identity(4)
             obj.name = f"{STATE['colours'][keep[obj][0]]}__{keep[obj][0]}"
         for obj in scene.collection.all_objects:
             obj.select_set(obj in keep, view_layer=layer)
@@ -346,6 +461,11 @@ def distance_to_outline(centre, outline):
     return best
 
 
+def box_of(obj):
+    """The corners of an object's box in the unscaled frame."""
+    return [(obj.matrix_world @ Vector(corner)) / SCALE for corner in obj.bound_box]
+
+
 def blocking(scene):
     """Names of everything whose box, seen from above, reaches into the free middle."""
     bpy.context.view_layer.update() if bpy.context.scene == scene else scene.view_layers[0].update()
@@ -359,12 +479,116 @@ def blocking(scene):
     return names
 
 
-def export(scene, path):
+def in_core(scene):
+    """Names of the winter's meshes whose box, seen from above, reaches into `CORE`."""
+    names = []
+    for obj in winter_objects(scene):
+        if obj.type != "MESH":
+            continue
+        corners = box_of(obj)
+        if min(p.x for p in corners) < CORE["x"][1] and max(p.x for p in corners) > CORE["x"][0] and min(p.y for p in corners) < CORE["y"][1] and max(p.y for p in corners) > CORE["y"][0]:
+            names.append(obj.name)
+    return sorted(names)
+
+
+def near_core(scene):
+    """{name: gap} of the winter's meshes nearer to `CORE` than `CORE_MARGIN`, in jelly units."""
+    near = {}
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    for obj in winter_objects(scene):
+        if obj.type != "MESH":
+            continue
+        for vertex in obj.evaluated_get(depsgraph).to_mesh().vertices:
+            p = (obj.matrix_world @ vertex.co) / SCALE
+            if not CORE_MARGIN["low"] <= p.z <= CORE_MARGIN["high"]:
+                continue
+            dx = max(CORE["x"][0] - p.x, 0, p.x - CORE["x"][1])
+            dy = max(CORE["y"][0] - p.y, 0, p.y - CORE["y"][1])
+            gap = math.hypot(dx, dy)
+            if gap < CORE_MARGIN["gap"]:
+                near[obj.name] = round(min(near.get(obj.name, gap), gap) * SCALE, 3)
+    return near
+
+
+def collisions(scene):
+    """Pairs (winter part, room part) whose surfaces cut each other, but for `CONTACTS`."""
+    layer = scene.view_layers[0]
+    layer.update()
+    trees = {}
+
+    def tree(obj):
+        if obj not in trees:
+            mesh = obj.evaluated_get(layer.depsgraph).to_mesh()
+            matrix = obj.matrix_world
+            points = [matrix @ vert.co for vert in mesh.vertices]
+            trees[obj] = (BVHTree.FromPolygons(points, [poly.vertices[:] for poly in mesh.polygons]), Vector([min(p[i] for p in points) for i in range(3)]), Vector([max(p[i] for p in points) for i in range(3)]))
+            obj.evaluated_get(layer.depsgraph).to_mesh_clear()
+        return trees[obj]
+
+    cold = sorted((obj for obj in winter_objects(scene) if obj.type == "MESH"), key=lambda obj: obj.name)
+    warm = sorted((obj for obj in room_objects(scene) if obj.type in ("MESH", "FONT", "CURVE")), key=lambda obj: obj.name)
+    found = []
+    for a in cold:
+        tree_a, low_a, high_a = tree(a)
+        for b in warm:
+            if any(a.name.startswith(x) and b.name.startswith(y) for x, y in CONTACTS):
+                continue
+            tree_b, low_b, high_b = tree(b)
+            if any(low_a[i] > high_b[i] or low_b[i] > high_a[i] for i in range(3)):
+                continue
+            if tree_a.overlap(tree_b):
+                found.append((a.name, b.name))
+    return found
+
+
+def signature(path):
+    """What a GLB holds without the order Blender happened to write it in: nodes with their placement,
+    materials and the triangles of every mesh with rounded positions and UVs. Normals are left out:
+    they differ in the last bits with the order of the faces, which splits a vertex now and then."""
+    data = open(path, "rb").read()
+    size = struct.unpack_from("<I", data, 12)[0]
+    gltf = json.loads(data[20 : 20 + size])
+    binary = data[20 + size + 8 :]
+
+    def read(index):
+        accessor = gltf["accessors"][index]
+        view = gltf["bufferViews"][accessor["bufferView"]]
+        count = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[accessor["type"]]
+        fmt = {5126: "f", 5123: "H", 5125: "I", 5121: "B"}[accessor["componentType"]]
+        start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+        step = view.get("byteStride") or struct.calcsize(fmt) * count
+        return [struct.unpack_from("<" + fmt * count, binary, start + i * step) for i in range(accessor["count"])]
+
+    digest = hashlib.sha256()
+    for node in sorted(gltf["nodes"], key=lambda node: node["name"]):
+        placed = {key: node.get(key) for key in ("name", "translation", "rotation", "scale", "extras")}
+        placed["children"] = sorted(gltf["nodes"][child]["name"] for child in node.get("children", []))
+        digest.update(json.dumps(placed, sort_keys=True).encode())
+        for primitive in gltf["meshes"][node["mesh"]]["primitives"] if "mesh" in node else []:
+            digest.update(json.dumps(gltf["materials"][primitive["material"]] if "material" in primitive else None, sort_keys=True).encode())
+            positions = read(primitive["attributes"]["POSITION"])
+            uvs = read(primitive["attributes"]["TEXCOORD_0"]) if "TEXCOORD_0" in primitive["attributes"] else [()] * len(positions)
+            corners = [tuple(round(c, 4) for c in p + uv) for p, uv in zip(positions, uvs)]
+            flat = [i[0] for i in read(primitive["indices"])]
+            triangles = []
+            for start in range(0, len(flat), 3):
+                tri = [corners[i] for i in flat[start : start + 3]]
+                first = tri.index(min(tri))
+                triangles.append(tuple(tri[first:] + tri[:first]))
+            digest.update(repr(sorted(triangles)).encode())
+    return digest.hexdigest()
+
+
+def sha256(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest() if os.path.exists(path) else "missing"
+
+
+def export(scene, path, objects):
     window = bpy.context.window
     if window and window.scene != scene:
         window.scene = scene
     for obj in scene.collection.all_objects:
-        obj.select_set(obj.type in ("MESH", "FONT", "CURVE", "EMPTY"), view_layer=scene.view_layers[0])
+        obj.select_set(obj in objects, view_layer=scene.view_layers[0])
     bpy.ops.export_scene.gltf(
         filepath=path, export_format="GLB", use_selection=True, use_active_scene=True, export_apply=True, export_yup=True,
         export_extras=True, export_image_format="NONE", export_animations=False,
@@ -373,21 +597,50 @@ def export(scene, path):
     return os.path.getsize(path)
 
 
+def glb_vertices(path):
+    """Vertices as a GLB holds them: split wherever a UV or normal seam runs."""
+    with open(path, "rb") as file:
+        data = file.read()
+    gltf = json.loads(data[20 : 20 + struct.unpack("<I", data[12:16])[0]])
+    return sum(gltf["accessors"][p["attributes"]["POSITION"]]["count"] for m in gltf["meshes"] for p in m["primitives"])
+
+
+def count_vertices(objects):
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    return sum(len(obj.evaluated_get(depsgraph).to_mesh().vertices) for obj in objects if obj.type in ("MESH", "FONT", "CURVE"))
+
+
 def main(argv):
+    before = sha256(OUT)
     scene = build()
     code = 0
     if "--export" in argv or "--check" in argv:
-        path = OUT if "--export" in argv else os.path.join(tempfile.mkdtemp(), "livingRoom.glb")
-        size = export(scene, path)
-        depsgraph = bpy.context.evaluated_depsgraph_get()
-        vertices = sum(len(obj.evaluated_get(depsgraph).to_mesh().vertices) for obj in scene.collection.all_objects if obj.type in ("MESH", "FONT", "CURVE"))
+        folder = tempfile.mkdtemp()
+        fresh = os.path.join(folder, "livingRoom.glb")
+        size = export(scene, fresh, room_objects(scene))
+        same = os.path.exists(OUT) and signature(fresh) == signature(OUT)
+        if "--export" in argv and not same:
+            shutil.copyfile(fresh, OUT)
+            same = True
+        vertices = count_vertices(room_objects(scene))
         blocked = blocking(scene)
-        print(f"livingRoom.glb: {size} bytes, {vertices} vertices, in the middle: {blocked or 'nothing'}")
-        if "--check" in argv and (size > BUDGET["bytes"] or vertices > BUDGET["vertices"] or blocked):
+        print(f"livingRoom.glb: {size} bytes, {vertices} vertices, in the middle: {blocked or 'nothing'}, {'same as' if same else 'DIFFERS from'} the file")
+        winter_path = WINTER_OUT if "--export" in argv else os.path.join(folder, "livingRoomWinter.glb")
+        winter_size = export(scene, winter_path, winter_objects(scene))
+        winter_vertices = glb_vertices(winter_path)
+        walkway, cuts, near = in_core(scene), collisions(scene), near_core(scene)
+        crowding = {name: gap for name, gap in near.items() if not name.startswith(HANGING)}
+        print(f"livingRoomWinter.glb: {winter_size} bytes, {winter_vertices} vertices, sha256 {sha256(winter_path)}")
+        print(f"winter in the walkway: {walkway or 'nothing'}, nearer than a jelly to it: {near or 'nothing'}, cuts into the room: {cuts or 'nothing'}")
+        print(f"livingRoom.glb sha256 before {before}, after {sha256(OUT)}")
+        too_big = size > BUDGET["bytes"] or vertices > BUDGET["vertices"] or winter_size > WINTER_BUDGET["bytes"] or winter_vertices > WINTER_BUDGET["vertices"]
+        if "--check" in argv and (too_big or blocked or not same or walkway or crowding or cuts):
             code = 1
     if "--paint" in argv:
         export_paint(scene, os.path.abspath(argv[argv.index("--paint") + 1]))
     dress_preview()
+    for obj in winter_objects(scene):
+        obj.hide_render = "--winter" not in argv
     if "--preview" in argv:
         scene.render.engine = "BLENDER_EEVEE"
         scene.render.filepath = os.path.abspath(argv[argv.index("--preview") + 1])
