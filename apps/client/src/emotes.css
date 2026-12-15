@@ -1,31 +1,19 @@
-/* Emote-Tropfen am projizierten Jelly-Anker; die Glasflächen zeichnet LiquidGlass. */
-.emote-controls {
+/* Der Aussehen-Tropfen bleibt am rechten Anker, auch bei kleinem Jelly über dem Shop. */
+.look-controls {
   position: absolute;
   inset: var(--canvas-top, 43px) auto auto 50%;
   width: var(--canvas-width, 396px);
   height: var(--canvas-height, 315px);
   margin-left: calc(var(--canvas-width, 396px) / -2);
-  /* Bei einem kleinen Jelly hinge der Tropfen sonst auf seinem Kopf, die Auswahl links davon fiele
-     aus dem Fenster. Mindestens 70 px rechts der Mitte: */
-  --emote-x: clamp(calc(50% + 70px), var(--anchor-emote-x), calc(50% + 160px));
-  /* Mindestens 80 px über den Füßen: So bleibt er über dem Shop-Tropfen, und die Auswahl endet über
-     dem Dock. */
-  --emote-y: min(var(--anchor-emote-y), calc(var(--feet, 299px) - var(--canvas-top, 43px) - 80px));
   z-index: 2;
   pointer-events: none;
   opacity: var(--studio-ready, 0);
 }
-
-.emote-trigger,
-.emote-pop {
+.look-trigger {
   position: absolute;
-  left: var(--emote-x);
-  top: var(--emote-y);
-  color: #fff;
+  left: clamp(calc(50% + 70px), var(--anchor-look-x), calc(50% + 160px));
+  top: min(var(--anchor-look-y), calc(var(--feet, 299px) - var(--canvas-top, 43px) - 80px));
   pointer-events: auto;
-}
-
-.emote-trigger {
   display: grid;
   place-items: center;
   width: 44px;
@@ -35,58 +23,56 @@
   border-radius: 50%;
   background: transparent;
   translate: -50% -50%;
-  font-size: 28px;
-  text-shadow: 0 1px 3px #0008;
 }
+.look-trigger svg { width: 23px; height: 23px; filter: var(--glass-icon-shadow); }
 
-.emote-pop {
-  display: grid;
-  grid-template-columns: repeat(4, 44px);
-  gap: 4px;
-  /* Das Glas wird eine Kapsel. So groß, dass auch die Ecken des Rasters in ihre runden Enden passen. */
-  width: 232px;
-  height: 172px;
-  place-content: center;
-  box-sizing: border-box;
-  translate: calc(-100% - 30px) -50%;
+.emote-tray {
+  position: absolute;
+  bottom: -49px;
+  z-index: 2;
+  width: min(358px, 96vw);
+  height: 72px;
+  padding: 4px 6px;
+  display: flex;
+  align-items: center;
   border-radius: 24px;
 }
-
-/* `display: grid` schlägt sonst das `hidden` des Browsers. Das leere Rechteck überspringt der Shader. */
-.emote-pop[hidden] {
-  display: none;
+.emote-tray .icon-button { flex: none; width: 31px; height: 44px; border-radius: 15px; color: var(--text-muted); }
+.emote-next svg { transform: rotate(180deg); }
+.emote-tray .icon-button:disabled { opacity: 0.3; }
+.gesture-strip {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
 }
-
-.emote-pop button {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
+.gesture-strip::-webkit-scrollbar { display: none; }
+.gesture-strip > span { width: 100%; font-size: 12px; text-align: center; }
+.gesture {
+  flex: 0 0 calc(100% / 3);
+  min-width: 0;
+  height: 62px;
+  padding: 0 1px 3px;
+  scroll-snap-align: start;
   border: 0;
-  border-radius: 50%;
+  border-radius: 17px;
+  color: #fff;
   background: transparent;
-  color: inherit;
-  font-size: 22px;
+  font-size: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
-
-.emote-pop button[aria-disabled="true"] {
-  opacity: 0.45;
-  cursor: default;
-}
+.gesture .emote-icon { display: block; width: 52px; height: 42px; margin: 0 auto; }
+.speech .emote-icon { width: 30px; height: 25px; margin: -4px 4px -4px -5px; vertical-align: middle; }
+.gesture span { display: block; font-size: 28px; line-height: 38px; }
+.gesture:focus-visible, .emote-tray .icon-button:focus-visible { outline-offset: -2px; }
 @media (hover: hover) {
-  .emote-pop button:not([aria-disabled="true"]):hover,
-  .emote-trigger:hover {
-    background: #ffffff26;
-  }
+  .look-trigger:hover { background: #ffffff26; }
+  .gesture:hover { background: #ffffff12; color: var(--accent); }
 }
-.emote-controls button:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: 2px;
-}
-.emote-pop > span {
-  grid-column: 1 / -1;
-  font-size: 12px;
-  text-align: center;
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion]) .gesture-strip { scroll-behavior: smooth; }
 }

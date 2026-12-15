@@ -43,7 +43,7 @@ import { PreviewFooter, PreviewHeader, WindowTools } from "./WindowChrome";
 import "./optimized.css";
 
 /** Panels im Glas-Stil. „Aussehen“, Emotes, Schilder und der Aufstieg liegen direkt auf der Bühne. */
-type GlassPanelId = Exclude<PanelId, "look" | "emotes" | "signs" | "levelup" | "update">;
+type GlassPanelId = Exclude<PanelId, "feed" | "look" | "emotes" | "signs" | "levelup" | "update">;
 
 /** Überschrift des offenen Panels. Bei XP setzt sie der gewählte Reiter. */
 function panelTitle(panel: GlassPanelId, xpTab: XpTab) {
@@ -82,9 +82,15 @@ function useWindowFit(size: number) {
   }, [width, height]);
 }
 
-/** Ob die Bühne das Jelly gerade vorführt: im Studio, beim Einstieg und beim Aufstieg. */
+/** Die beiden Leisten ersetzen das Dock. */
+function isTray(panel: PanelId | null) {
+  return panel === "feed" || panel === "emotes";
+}
+
+/** Wann ein kleines Jelly mehr Platz für die Vorschau braucht. */
 function showcase(panel: PanelId | null, joining: boolean, game: PetGame) {
-  return joining || game.hatching || panel === "look" || panel === "levelup";
+  const special = panel === "look" || panel === "levelup";
+  return joining || game.hatching || isTray(panel) || special;
 }
 
 /** Ob erst ein Code nötig ist, bevor das Pet mitspielt. Die Vorschau kommt per Hash dorthin. */
@@ -169,13 +175,17 @@ function PetDock({
   panel,
   due,
   onToggle,
+  game,
 }: {
+  game: PetGame;
   me: Me;
   panel: PanelId | null;
   /** Was gleich beginnt. Dann trägt der Zeitplan einen Punkt. */
   due: ScheduleEvent | null;
   onToggle: (panel: PanelId) => void;
 }) {
+  if (game.hatching || isTray(panel) || panel === "levelup") return null;
+  const canFeed = game.ready && !!game.game.me && !game.activeEmote && !game.incoming;
   return (
     <Dock label="Pet-Menü">
       <DockButton
@@ -194,11 +204,22 @@ function PetDock({
         onClick={() => onToggle("schedule")}
       />
       <DockButton
-        icon="palette"
-        label="Aussehen"
-        title="Aussehen"
-        expanded={panel === "look"}
-        onClick={() => onToggle("look")}
+        icon="apple"
+        id="feed-trigger"
+        label="Füttern"
+        title="Füttern"
+        expanded={false}
+        disabled={!canFeed}
+        onClick={() => onToggle("feed")}
+      />
+      <DockButton
+        icon="smile"
+        id="emotes-trigger"
+        label="Emotes"
+        title="Emotes"
+        expanded={false}
+        disabled={!!game.incoming}
+        onClick={() => onToggle("emotes")}
       />
       <DockButton
         icon="settings"
@@ -305,10 +326,11 @@ function useUpdateCard(game: PetGame, panel: PanelId | null, joining: boolean) {
 /** Panel und Aufstieg verdecken das Jelly: Sonst sähe man vom Partner-Emote nichts. */
 function useDuetClosesPanel(game: PetGame, panel: PanelId | null, close: () => void) {
   const duet = game.activeEmote !== null && isPartnerMotionKey(game.activeEmote.key);
-  const panelOpen = isGlassPanel(panel) || panel === "levelup";
+  const tray = isTray(panel);
+  const panelOpen = isGlassPanel(panel) || panel === "levelup" || tray;
   useEffect(() => {
-    if (duet && panelOpen) close();
-  }, [duet, panelOpen, close]);
+    if ((duet && panelOpen) || (tray && game.incoming)) close();
+  }, [duet, panelOpen, tray, game.incoming, close]);
 }
 
 /**
@@ -336,7 +358,13 @@ const FIRST_PANEL: PanelId | null = !desktop && location.hash === "#levelup" ? "
 /** Das offene Panel samt Schließen und Umschalten. */
 function usePanelState() {
   const [panel, setPanel] = useState<PanelId | null>(FIRST_PANEL);
-  const close = useCallback(() => setPanel(null), []);
+  const close = useCallback(() => {
+    setPanel(null);
+    if (isTray(panel) || panel === "look")
+      requestAnimationFrame(() =>
+        document.getElementById(`${panel}-trigger`)?.focus({ preventScroll: true }),
+      );
+  }, [panel]);
   const toggle = (next: PanelId) => setPanel((current) => (current === next ? null : next));
   return { panel, setPanel, close, toggle };
 }
@@ -395,9 +423,8 @@ export default function App() {
             update={card}
             onXpTab={setXpTab}
           />
-          {/* Beim Einstieg und beim Aufstieg steht eine Kapsel an der Stelle des Docks. */}
-          {joining || game.hatching || panel === "levelup" ? null : (
-            <PetDock me={me} panel={panel} due={schedule.due} onToggle={toggle} />
+          {joining ? null : (
+            <PetDock {...{ me, panel, game }} due={schedule.due} onToggle={toggle} />
           )}
         </section>
         <Status game={game} joining={joining} update={update} />

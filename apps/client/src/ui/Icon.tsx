@@ -8,6 +8,8 @@
 /** Alle verfügbaren Icons. */
 export type IconName =
   | "spark"
+  | "smile"
+  | "apple"
   | "food"
   | "drink"
   | "event"
@@ -84,6 +86,9 @@ export type IconName =
 /** SVG-Pfad (`d`) je Icon, 24 × 24, nur Konturen. */
 const paths: Record<IconName, string> = {
   spark: "m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z",
+  smile: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8.5 10v.6m7-0.6v.6M8 14c2 4 6 4 8 0",
+  apple:
+    "M12 8C7 4 2 8 4 14c1 4 3 8 6 6.5a5 5 0 0 1 4 0C17 22 19 18 20 14c2-6-3-10-8-6Zm0 0C11.8 4 9 2.5 9 2.5M13 6c0-2.7 2.4-4.2 5-4-0.2 2.7-2 4.2-5 4ZM7 13c-.3-1 .1-2 1-2.5",
   food: "M4 11h16M5 8c0-6 14-6 14 0H5Zm0 7h14M5 18h14M5 18v2h14v-2",
   drink: "M7 6h10l-1 15H8L7 6Zm6 0 2-4h4M8 11h8",
   event: "M5 5h14v16H5V5Zm3-3v6m8-6v6M5 10h14m-10 5 2 2 4-4",

@@ -1,5 +1,5 @@
 /**
- * Hält die Blobs des Studios und den Emote-Tropfen am Jelly: Projiziert Punkte auf dem Jelly je
+ * Hält die Blobs des Studios und den Aussehen-Tropfen am Jelly: Projiziert Punkte auf dem Jelly je
  * Bild auf die Bühne und schreibt sie als CSS-Variablen dorthin. `studio.css` und `emotes.css`
  * lesen sie. Das läuft bewusst an React vorbei, sonst gäbe es 30 Renderdurchläufe pro Sekunde.
  *
@@ -21,8 +21,8 @@ interface Anchor {
 }
 
 /** Wo die Blobs und das Namensschild sitzen, in Einheiten des Jellys. */
-const ANCHORS: Record<StudioRegionId | "name" | "emote", Anchor> = {
-  emote: { of: "root", at: [1.4, 0.4, 0.3] },
+const ANCHORS: Record<StudioRegionId | "name" | "look", Anchor> = {
+  look: { of: "root", at: [1.4, 0.4, 0.3] },
   kopf: { of: "head", at: [0, HEAD.radius + 0.1, 0] },
   gesicht: { of: "head", at: [0.5, -0.22, 0.35] },
   haende: { of: "root", at: [HAND.x + 0.1, HAND.y + 0.15, 0.3] },

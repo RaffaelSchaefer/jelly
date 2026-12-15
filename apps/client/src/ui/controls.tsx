@@ -60,7 +60,17 @@ export function DockButton({ icon, label, expanded, ...rest }: DockButtonProps) 
  * Die sichtbare Blase. Das Glas zeichnet `scene/LiquidGlass.tsx` aus ihrer Lage und der ihres
  * Schwanzes, ohne WebGL bleibt ein fester Hintergrund.
  */
-function SpeechDrop({ text, saidAt, tempo }: { text: string; saidAt?: number; tempo: number }) {
+function SpeechDrop({
+  text,
+  icon,
+  saidAt,
+  tempo,
+}: {
+  text: string;
+  icon?: ReactNode;
+  saidAt?: number;
+  tempo: number;
+}) {
   // Einmal je Text: Spätere Renderdurchläufe dürfen das laufende Aufdecken nicht verschieben. Wer erst
   // nach dem Sprechen auftaucht, etwa hinter einem Panel hervor, zeigt den Text gleich ganz.
   const [parts] = useState(() => {
@@ -72,6 +82,7 @@ function SpeechDrop({ text, saidAt, tempo }: { text: string; saidAt?: number; te
   });
   return (
     <p className="speech" aria-hidden="true" data-liquid="calm">
+      {icon}
       {parts.map(({ part, delay }, index) => (
         <span key={index} className="speech-part" style={{ animationDelay: `${delay}s` }}>
           {part}
@@ -94,12 +105,14 @@ function SpeechDrop({ text, saidAt, tempo }: { text: string; saidAt?: number; te
  */
 export function SpeechBubble({
   text,
+  icon,
   saidAt,
   hidden = false,
   tempo = 1,
   announce = true,
 }: {
   text: string;
+  icon?: ReactNode;
   saidAt?: number;
   hidden?: boolean;
   tempo?: number;
@@ -110,7 +123,9 @@ export function SpeechBubble({
       <p className="sr-only" role="status">
         {announce ? text : ""}
       </p>
-      {hidden ? null : <SpeechDrop key={text} text={text} saidAt={saidAt} tempo={tempo} />}
+      {hidden ? null : (
+        <SpeechDrop icon={icon} key={text} text={text} saidAt={saidAt} tempo={tempo} />
+      )}
     </>
   );
 }

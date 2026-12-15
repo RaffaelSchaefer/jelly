@@ -22,7 +22,7 @@ html[data-optimized-rendering] :is(.studio-shapes, .sign-fill, .hatch-egg) {
 }
 
 /* Flächen */
-html[data-optimized-rendering] :is(.speech, .speech-tail, .blob, .pop, .emote-trigger, .emote-pop, .sign-trigger, .sign-pop, .studio-done) {
+html[data-optimized-rendering] :is(.speech, .speech-tail, .blob, .pop, .look-trigger, .sign-trigger, .sign-pop, .studio-done) {
   background: var(--surface-solid);
   border: 1px solid var(--solid-line);
 }
@@ -47,16 +47,12 @@ html[data-optimized-rendering] :is(.dock, .panel) {
 html[data-optimized-rendering] .pop {
   border-radius: 23px;
 }
-/* Eine Kapsel wie das Glas, das hier fehlt. */
-html[data-optimized-rendering] .emote-pop {
-  border-radius: 86px;
-}
 /* Innen statt als Rand: Der Spiegel-Text gibt dem Feld genau die Breite seines Inhalts. */
 html[data-optimized-rendering] .studio .name-tag input {
   background: var(--surface-solid);
   box-shadow: inset 0 0 0 1px var(--solid-line);
 }
-html[data-optimized-rendering] :is(.emote-trigger, .studio-done, .studio .name-tag input) {
+html[data-optimized-rendering] :is(.look-trigger, .studio-done, .studio .name-tag input) {
   text-shadow: none;
 }
 html[data-optimized-rendering] :is(.blob, .pop button, .sign-controls) svg {
@@ -81,11 +77,11 @@ html[data-optimized-rendering] .window-tools .icon-button:focus-visible {
 
 /* Zustände */
 @media (hover: hover) {
-  html[data-optimized-rendering] :is(.blob, .emote-trigger, .sign-trigger, .studio-done):not([aria-expanded='true']):hover:enabled {
+  html[data-optimized-rendering] :is(.blob, .look-trigger, .sign-trigger, .studio-done):not([aria-expanded='true']):hover:enabled {
     background: var(--solid-hover);
   }
 }
-html[data-optimized-rendering] :is(.blob, .emote-trigger, .sign-trigger)[aria-expanded='true'] {
+html[data-optimized-rendering] :is(.blob, .look-trigger, .sign-trigger)[aria-expanded='true'] {
   background: var(--accent);
   color: var(--accent-ink);
 }
