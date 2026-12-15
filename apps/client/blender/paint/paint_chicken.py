@@ -65,6 +65,13 @@ def paint(port):
             x = ex - across + 2 * across * (n + 0.5) / count
             p.line(breast, scale(x, ey + y * ry, 0.034, 0.024), tone(0.74), 0.01)
 
+    # Die kurzen Stiche folgen der Ei-Form der eingesetzten Brust.
+    p.layer("Bogennaht", [breast])
+    for index in range(18):
+        angles = [math.tau * (index + step) / 18 for step in (0, 0.28, 0.56)]
+        points = [(ex + 0.88 * rx * math.cos(a) * (1 - 0.08 * math.sin(a)), ey + 0.88 * ry * math.sin(a)) for a in angles]
+        p.line(breast, points, tone(0.58), 0.011)
+
     # Feet: a darker line from the heel along each toe.
     p.layer("feet", [orange])
     for x, y, _, roll in FEET:

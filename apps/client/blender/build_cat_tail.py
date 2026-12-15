@@ -36,19 +36,19 @@ RADIUS = [(0.0, 0.085), (0.3, 0.1), (0.6, 0.108), (0.84, 0.118), (1.0, 0.1)]
 Z = -0.02
 FLAT = 0.85
 # Rings along the tail and points per ring; the rings that round off its tip.
-RINGS = {"along": 96, "around": 22, "cap": 6}
+RINGS = {"along": 101, "around": 24, "cap": 7}
 # Fur: tufts on a grid of `cell`, each up to `reach` wide and `height` high (see `shapes.fur`).
-TUFTS = {"cell": 0.07, "reach": 0.065, "height": 0.032, "sharp": 1.4, "edge": (0.3, 0.75), "seed": "katzenschwanz"}
+TUFTS = {"cell": 0.064, "reach": 0.072, "height": 0.027, "sharp": 1.1, "edge": (0.3, 0.75), "seed": "katzenschwanz"}
 # The tabby stripes as shares of the length (from, to). The tip starts at a share of the length; the
 # ring there is pushed back and forth along the tail into `teeth` locks round it, up to `zigzag`,
 # its neighbours less, so the pale fur meets the rest in a soft zigzag.
 STRIPES = [(0.3, 0.355), (0.43, 0.485), (0.56, 0.615)]
-TIP = {"from": 0.81, "teeth": 5, "zigzag": 0.04, "falloff": 3}
+TIP = {"from": 0.81, "teeth": 5, "zigzag": 0.035, "falloff": 5}
 # name -> (hex, glow, fluff, tint). Plush. The fur takes the wearer's colour, the stripes a darker
 # shade of it, the tip is nearly white with a breath of it.
 SWATCH = {
-    "Schwanzfell": ("#f2a04e", 0.5, 0.7, 1.0),
-    "Schwanzstreifen": ("#b0682c", 0.4, 0.7, 0.72),
+    "Schwanzfell": ("#f2a04e", 0.42, 0.86, 1.0),
+    "Schwanzstreifen": ("#ba773a", 0.35, 0.86, 0.62),
     "Schwanzspitze": ("#fff1dc", 1.0, 1.0, 1.75),
 }
 
@@ -106,7 +106,16 @@ def split(mesh_data, normals):
 def build(collection):
     """The fluffy tail cut into fur, stripes and tip."""
     mats = {name: generator.material(name, *swatch) for name, swatch in SWATCH.items()}
-    tail = fur(tube(), TUFTS)
+    verts, faces = tube()
+    # Das Fell liegt am Bogen in Strichrichtung, nur die äußersten Härchen stehen ab.
+    # Vor dem Aufteilen kämmen, damit die Übergänge der Streifen geschlossen bleiben.
+    raised, _ = fur((verts, faces), TUFTS)
+    _, frames, _ = centre_line()
+    combed = []
+    for i, (v, p) in enumerate(zip(verts, raised)):
+        tangent = frames[min(i // RINGS["around"], len(frames) - 1)][0]
+        combed.append(p + tangent * (0.4 * (p - v).length))
+    tail = combed, faces
     parts = split(tail, vertex_normals(*tail))
     for name, material in (("fur", "Schwanzfell"), ("stripes", "Schwanzstreifen"), ("tip", "Schwanzspitze")):
         mesh, normals = parts[name]
@@ -116,4 +125,5 @@ def build(collection):
     assert not found, found
 
 
-generator.run("cat-tail", "Körper", build, __file__)
+if __name__ == "__main__":
+    generator.run("cat-tail", "Körper", build, __file__)

@@ -15,8 +15,8 @@ def paint(port):
     p = Painter("knit-scarf", port)
     red = p.named("Schalrot")
     cream = p.named("Schalcreme")
-    p.shade(0.35)
-    p.tile("knit", red + cream, scale=3, opacity=0.42)
+    p.shade(0.62)
+    p.tile("wool", red + cream, scale=2.55, opacity=0.62)
     p.save()
     return p.publish()
 

@@ -1,0 +1,5 @@
+{
+  "large": ["beanie", "knit-scarf", "headset", "headset-neutral", "wizard-hat", "mini-backpack"],
+  "largeBytes": 120000,
+  "defaultBytes": 40000
+}

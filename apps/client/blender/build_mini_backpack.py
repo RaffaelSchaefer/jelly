@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import generator  # noqa: E402
 from shapes import (  # noqa: E402
     HEAD_Y, PATCH, badge, circles_outline, closed_sweep, decal_strand, dome, merge, outward, ray_onto, sd_ellipsoid, sd_round_cone,
-    sdf_decal, sdf_gradient, smooth_union, surface_nets, surface_z, sweep, unit_rows,
+    sdf_decal, sdf_gradient, smooth_union, surface_z, sweep, unit_rows,
 )
 
 # The pet's whole bell as (radius, height), from jellyGeometry.ts, bottom to top.
@@ -60,14 +60,14 @@ EYES = {"size": (0.044, 0.052), "half": 0.012, "lift": -0.002, "samples": 28}
 GLINTS = [((-0.014, 0.02), 0.015), ((0.015, -0.019), 0.0075)]  # (offset from the eye, radius)
 GLINT = {"half": 0.003, "lift": 0.012, "samples": 10}
 # The smile: a thin tube, `rest` of its radius above the surface.
-SMILE = {"up": 0.0, "half": 0.045, "dip": 0.018, "r": 0.0085, "rest": 0.3, "count": 14}
+SMILE = {"up": 0.0, "half": 0.052, "dip": 0.023, "r": 0.009, "rest": 0.3, "count": 14}
 CHEEKS = {"at": (0.125, 0.0), "size": (0.034, 0.021), "half": 0.005, "lift": 0.002, "samples": 22}
 # The cream belly is a felt pocket. Its zip runs straight across, `height` of its half height above
 # the middle and `reach` of its half width to each side (an arc would read as a frown), and the pull
 # hangs from the zip's right end: a teardrop of circles (x, y, r).
-BELLY = {"at": (-0.01, -0.155), "size": (0.1, 0.07), "half": 0.012, "lift": 0.002, "samples": 32}
-ZIP = {"height": 0.38, "reach": 0.72, "r": 0.0065, "count": 8}
-PULL = {"circles": [(0.0, 0.34, 0.3), (0.0, -0.2, 0.5)], "r": 0.03, "half": 0.006, "drop": 0.026, "lift": 0.004}
+BELLY = {"at": (-0.01, -0.155), "size": (0.1, 0.07), "half": 0.019, "lift": 0.002, "samples": 32}
+ZIP = {"height": 0.38, "reach": 0.72, "r": 0.007, "count": 12}
+PULL = {"circles": [(0.0, 0.34, 0.3), (0.0, -0.2, 0.5)], "r": 0.034, "half": 0.008, "drop": 0.026, "lift": 0.004}
 
 # The right strap as points (x, y) on the pet's front with sections (across, deep) per point,
 # mirrored to the left: padded from the shoulder beside the neck down the chest, then a short end
@@ -81,14 +81,14 @@ PADDED = {
 RIGHT_TOP = [(0.56, 0.125), (0.472, 0.04)]
 WEBBING = {"points": [(0.48, -0.21), (0.488, -0.29), (0.495, -0.36)], "sections": [(0.03, 0.009)] * 3, "lift": 0.013, "ring": 10, "count": 8}
 # The buckle: a rounded frame across the strap where the padding ends, (along, across) half sizes.
-BUCKLE = {"size": (0.026, 0.078), "bar": (0.011, 0.008), "loop": 20, "lift": 0.002}
+BUCKLE = {"size": (0.026, 0.078), "bar": (0.012, 0.009), "loop": 24, "lift": 0.002}
 
 # name -> (hex, glow, fluff, tint). Deeper than they show: the app lightens every colour towards pastel.
 SWATCH = {
     "Rucksackgrün": ("#1f7a1d", 0.3, 0.8, 1),
-    "Rucksackriemen": ("#1d5e22", 0.25, 0.6, 0.59),
-    "Rucksackcreme": ("#f3dcb4", 0.8, 0.6),
-    "Rucksackschnalle": ("#155c22", 0.2, 0.1, 0.55),
+    "Rucksackriemen": ("#1d5e22", 0.17, 0.73, 0.52),
+    "Rucksackcreme": ("#f3dcb4", 0.58, 0.68),
+    "Rucksackschnalle": ("#155c22", 0.12, 0.0, 0.42),
     "Rucksackauge": ("#1d1630", 0.1),
     "Rucksackglanz": ("#fffaf0", 1.0),
     "Rucksackbäckchen": ("#e0306a", 0.5, 0.5),
@@ -265,9 +265,7 @@ def buckle_mesh():
 
 def build(collection):
     """The frog with its face and pocket, both straps and their buckles."""
-    verts, faces = surface_nets(frog_sdf, GRID["low"], GRID["high"], GRID["step"])
-    frog = generator.add_mesh(collection, "backpack_frog", outward((verts, faces)), mat("Rucksackgrün"))
-    frog.modifiers.new("Vereinfachen", "DECIMATE").ratio = min(1.0, GRID["verts"] / len(verts))
+    generator.add_implicit(collection, "backpack_frog", frog_sdf, GRID, mat("Rucksackgrün"), GRID["verts"])
     dark, glints, cheeks = face_meshes()
     generator.add_mesh(collection, "backpack_eyes", dark, mat("Rucksackauge"))
     generator.add_mesh(collection, "backpack_glints", glints, mat("Rucksackglanz"))
@@ -280,4 +278,5 @@ def build(collection):
     generator.add_mesh(collection, "backpack_buckles", buckle_mesh(), mat("Rucksackcreme"), mirror=True)
 
 
-generator.run("mini-backpack", "Körper", build, __file__)
+if __name__ == "__main__":
+    generator.run("mini-backpack", "Körper", build, __file__)

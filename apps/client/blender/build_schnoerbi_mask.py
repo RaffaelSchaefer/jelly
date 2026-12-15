@@ -12,6 +12,7 @@ import math
 import os
 import sys
 
+import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,7 +28,7 @@ HOLE = {"rx": 0.12, "ry": 0.13}
 OUTER = {"rx": 0.235, "up": 0.215, "down": 0.19}
 # A pillow across the band (`power` 2 is round, higher gets flatter on top), `lid` thickens it over
 # the eye.
-PLATE = {"half": 0.028, "lid": 0.012, "lift": 0.012, "power": 2.6, "loop": 56, "ring": 12}
+PLATE = {"half": 0.031, "lid": 0.015, "lift": 0.012, "power": 2.3, "loop": 60, "ring": 16}
 # The beak is a ball split across: the upper half arches over a slightly smaller lower half that
 # sits a little back. It covers the mouth like a mask's beak would; the pet still talks behind it.
 BEAK = {"up": 0.515, "forward": 0.04, "across": 0.102, "high": 0.096, "deep": 0.085, "split": 0.51}
@@ -37,8 +38,8 @@ FLAT = 0.18  # how far the cut side of each half still bulges, as a share of its
 # curl outwards. A lock is (root on the loop in degrees round the eye from +x, distance of the root
 # from the eye's centre, lean out from straight up in degrees, length). The locks lie on the plate
 # (`lift`) and end round: thin points catch the app's gloss and turn silver.
-BROW = [(112, 0.2, -12, 0.075), (98, 0.205, 4, 0.1), (84, 0.205, 20, 0.11), (70, 0.2, 36, 0.095), (57, 0.19, 52, 0.07)]
-BROW_SECTIONS = [(0.05, 0.02), (0.046, 0.019), (0.036, 0.015), (0.024, 0.011)]  # (across, deep)
+BROW = [(112, 0.196, -17, 0.082), (98, 0.207, 1, 0.116), (84, 0.212, 17, 0.128), (70, 0.2, 28, 0.115), (57, 0.19, 45, 0.084)]
+BROW_SECTIONS = [(0.05, 0.02), (0.048, 0.025), (0.036, 0.02), (0.018, 0.012)]  # (across, deep)
 BROW_LIFT = 0.05
 CURL = 0.7  # how far a lock bends further out towards its tip, in radians
 # A rosy cheek on the plate below the outer corner of each eye: (angle round the eye, distance,
@@ -57,7 +58,8 @@ SWATCH = {
 
 
 def mat(name):
-    return generator.material(name, *SWATCH[name])
+    # Auch Long Schnörbi trägt diese Materialien. Seine Oberflächen unverändert lassen.
+    return bpy.data.materials.get(name) or generator.material(name, *SWATCH[name])
 
 
 def spow(value, exponent):
@@ -107,9 +109,11 @@ def brow_strand(angle, reach, lean, length):
     root = (EYE[0] + reach * math.cos(a), EYE[1] + reach * math.sin(a))
     points = []
     for t in (0, 0.35, 0.7, 1):
-        turn = math.radians(lean) + CURL * t
+        turn = math.radians(lean) + CURL * t * t
         points.append((root[0] + math.sin(turn) * length * t, root[1] + math.cos(turn) * length * t))
-    return strand(points, BROW_SECTIONS, BROW_LIFT, ring_size=8, count=8)
+    # Die mittlere Locke legt sich vor ihre Nachbarn und wirft einen weichen Schatten.
+    lift = BROW_LIFT + 0.015 * math.exp(-((angle - 84) / 17) ** 2)
+    return strand(points, BROW_SECTIONS, lift, ring_size=10, count=10)
 
 
 def blush_mesh():
@@ -139,4 +143,5 @@ def build(collection):
     generator.add_mesh(collection, "mask_blush", blush_mesh(), mat("Bäckchen"), mirror=True)
 
 
-generator.run("schnoerbi-mask", "Gesicht", build, __file__)
+if __name__ == "__main__":
+    generator.run("schnoerbi-mask", "Gesicht", build, __file__)

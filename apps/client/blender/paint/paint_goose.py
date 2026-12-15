@@ -17,7 +17,7 @@ import sys
 
 from paintkit import Painter, tone
 
-SCALLOPS = [(0.13, -0.485, 0.075), (0.25, -0.445, 0.06), (0.36, -0.41, 0.045)]
+SCALLOPS = [(0.13, -0.5, 0.084), (0.256, -0.461, 0.073), (0.375, -0.418, 0.059)]
 FEET = [(-0.12, -0.86, 1.18, -12), (0.22, -0.87, 1.14, 8)]
 FOOT_R = 0.12
 TOES = [(-0.5, -0.36), (0.0, -0.5), (0.5, -0.36)]
@@ -93,6 +93,12 @@ def paint(port):
     wing = p.named("Gänseflügel")[0]
     orange = p.named("Gänseorange")[0]
     p.shade(0.35, parts=[body, wing, p.named("Gänseweiß__goose_curl")[0]])
+
+    # Unter den drei Federbögen liegt ein schmaler Schatten auf der Brust.
+    p.layer("Federsaum", [body])
+    for cx, cy, r in SCALLOPS:
+        bow = [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in (math.pi * (1.16 + n / 16) for n in range(12))]
+        p.line(body, bow, tone(0.63), 0.042, hardness=12)
 
     # Wing: the flight feathers a shade darker below the coverts, whose rounded tips repeat the
     # scallops of the outline one row higher, and part into the notches between them.

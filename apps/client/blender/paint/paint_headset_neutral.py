@@ -3,7 +3,7 @@
     python3 paint_headset_neutral.py [port]      # a TextureCraft window with --control <port>
 
 The same as the pink headset (paint_headset.py): a soft middle seam with stitches on either side
-along the band, a dotted speaker grille on each cup's outer cap and a stitched seam round its rim,
+along the band, a dotted speaker grille on each cup's outer cap and a row of dimples round its rim,
 gathered pleats and a fine cloth grain on the graphite cushions. Band and cups take the wearer's
 colour: greys only. Its band is narrower, so the stitches sit closer to the middle;
 its grey hides fine lines, so seam and stitches are bolder.

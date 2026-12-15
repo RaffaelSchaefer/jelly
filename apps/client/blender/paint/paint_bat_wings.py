@@ -23,8 +23,8 @@ MARGIN = 0.03
 # Points a little in front of the panel's front (z 0.09..0.11) snap onto it.
 FRONT = 0.2
 
-BONE = tone(1.45)
-CREASE = tone(0.7)
+BONE = tone(1.58)
+CREASE = tone(0.59)
 EDGE = tone(0.62)
 
 
@@ -56,7 +56,8 @@ def paint(port):
     p = BatPainter("bat-wings", port)
     panel = p.named("Fledermaushaut")[0]
     outline = p.outline(panel, CENTRE)
-    p.shade(0.35)
+    p.pattern("Flughaut", "noise", [panel], low=tone(0.92), high=tone(1.08), scale=22)
+    p.shade(0.46)
 
     for side in (1, -1):
         # A darker margin round the membrane, scallops and all, and soft creases between the bones.
@@ -71,7 +72,9 @@ def paint(port):
         # The finger bones, from the wrist out to the points.
         p.layer(f"bones {side}", [panel])
         for finger in FINGERS:
-            p.stroke(panel, [at(*WRIST, side), at(*finger, side)], BONE, 0.022)
+            line = [at(*WRIST, side), at(*finger, side)]
+            p.stroke(panel, line, BONE, 0.042, opacity=55, hardness=20)
+            p.stroke(panel, line, BONE, 0.016)
     p.save()
     return p.publish()
 

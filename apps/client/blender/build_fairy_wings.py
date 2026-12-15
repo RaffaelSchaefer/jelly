@@ -45,7 +45,7 @@ LOBE_SEAM = 0.035
 # The cushion: centre plane, round rim (height, width), dome on the front (height, width), back rim.
 WING_Z = 0.05
 RIM = (0.032, 0.036)
-PUFF = (0.02, 0.2)
+PUFF = (0.028, 0.23)
 BACK = 0.025
 # The panels: one felt patch per lobe on the wing's front, their outlines `inset` inside the wing's
 # edge and `split` either side of where the lobes meet, so a line of the wing runs between them
@@ -58,12 +58,12 @@ PANELS = [{"side": 1, "centre": (1.0, 0.42), "points": 64}, {"side": -1, "centre
 PANEL_PROFILE = [(1.0, -1.0), (1.0, 0.0), (0.98, 0.7), (0.95, 1.0), (0.7, 1.0), (0.35, 1.0)]
 
 # Surface nets: the box round one wing and its grid step; Decimate thins the wing to its budget.
-GRID = {"low": (0.3, -0.3, WING_Z - 0.07), "high": (1.5, 0.92, WING_Z + 0.1), "step": 0.008}
+GRID = {"low": (0.3, -0.3, WING_Z - 0.07), "high": (1.5, 0.92, WING_Z + 0.14), "step": 0.008}
 WING_BUDGET = 980
 
 # Sparkles on the panel: four-point stars (x, y, radius, roll in degrees) and dots (x, y, radius).
-STARS = [(1.09, 0.5, 0.095, 0), (0.83, 0.27, 0.06, 12), (0.93, -0.02, 0.05, -10)]
-STAR = {"pinch": 2.8, "points": 22, "half": 0.008, "lift": 0.003}
+STARS = [(1.09, 0.5, 0.102, -7), (0.83, 0.27, 0.057, 15), (0.93, -0.02, 0.05, -10)]
+STAR = {"pinch": 2.8, "points": 22, "half": 0.013, "lift": 0.004}
 DOTS = [(1.0, 0.62, 0.024), (1.2, 0.4, 0.024), (0.74, 0.35, 0.02)]
 DOT = {"points": 10, "half": 0.007, "lift": 0.002}
 # A felt patch with few rings, like the panel's.
@@ -71,9 +71,9 @@ STAR_PROFILE = [(1.0, -1.0), (1.0, 0.0), (0.92, 0.9), (0.5, 1.0)]
 
 # name -> (hex, glow, fluff, tint). Deeper than they show: the app lightens every colour towards pastel.
 SWATCH = {
-    "Feenflügellila": ("#8a5ad6", 0.7, None, 1),
-    "Feenflügelhell": ("#c2a2f0", 0.8, None, 1.32),
-    "Feenflügelglitzer": ("#f59a0a", 0.4),
+    "Feenflügellila": ("#8a5ad6", 0.45, 0.29, 1),
+    "Feenflügelhell": ("#c2a2f0", 0.5, 0.72, 1.28),
+    "Feenflügelglitzer": ("#fa8e06", 0.32),
 }
 
 
@@ -160,16 +160,22 @@ def front(s):
     return rise(s, *RIM) + PUFF[0] * ease(s, PUFF[1])
 
 
+def arch(points):
+    """Der obere Flügellappen dreht sich aus der gemeinsamen Wurzel nach vorn."""
+    x, y = points[:, 0], points[:, 1]
+    return 0.056 * ease(y - 0.015, 0.62) * ease(x - 0.54, 0.61)
+
+
 def wing_sdf(points):
     d = outline_sd(points)
     s = np.maximum(-d, 0)
-    z = points[:, 2] - WING_Z
+    z = points[:, 2] - WING_Z - arch(points)
     return np.maximum(d, np.maximum(z - front(s), -z - rise(s, BACK, RIM[1])))
 
 
 def wing_front(points):
     """Below the wing's front as a height field: the panel is laid onto it."""
-    return points[:, 2] - WING_Z - front(np.maximum(-outline_sd(points), 0))
+    return points[:, 2] - WING_Z - arch(points) - front(np.maximum(-outline_sd(points), 0))
 
 
 def panel_front(points):
@@ -247,7 +253,7 @@ def add_wing_mesh(collection, name, mesh_data, material, budget=None):
     """One wing's mesh, thinned to `budget` vertices, then mirrored to the left."""
     obj = generator.add_mesh(collection, name, mesh_data, material)
     if budget:
-        obj.modifiers.new("Vereinfachen", "DECIMATE").ratio = min(1.0, budget / len(mesh_data[0]))
+        generator.thin(obj, budget, wing_sdf)
     mirror = obj.modifiers.new("Spiegel", "MIRROR")
     mirror.use_axis[0] = True
     mirror.use_mirror_merge = False
@@ -261,4 +267,5 @@ def build(collection):
     add_wing_mesh(collection, "fairy_sparkles", sparkles(), mat("Feenflügelglitzer"))
 
 
-generator.run("fairy-wings", "Körper", build, __file__)
+if __name__ == "__main__":
+    generator.run("fairy-wings", "Körper", build, __file__)

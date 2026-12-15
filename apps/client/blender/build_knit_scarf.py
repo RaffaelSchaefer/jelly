@@ -40,8 +40,8 @@ NECK_AXIS_Z = 0.1
 # the right, the knot, and turns down onto the chest: `hug` 1 lays a point on the pet, `across` 1
 # ribs it across like the roll and 0 along its length; squareness 2 is round, higher a flat strip.
 TAIL = [
-    (-0.02, 0.08, 0.46, 0.0, 1.0), (0.13, 0.045, 0.62, 0.0, 1.0), (0.26, 0.008, 0.625, 0.0, 1.0), (0.34, -0.125, 0.56, 1.0, 0.0),
-    (0.39, -0.25, 0.58, 1.0, 0.0), (0.43, -0.375, 0.6, 1.0, 0.0),
+    (-0.02, 0.08, 0.46, 0.0, 1.0), (0.13, 0.045, 0.62, 0.0, 1.0), (0.265, 0.012, 0.65, 0.0, 1.0), (0.34, -0.125, 0.56, 1.0, 0.0),
+    (0.39, -0.25, 0.58, 1.0, 0.0), (0.394, -0.416, 0.6, 1.0, 0.0),
 ]
 TAIL_SECTIONS = [(0.065, 0.045, 2.2), (0.108, 0.085, 2.2), (0.113, 0.074, 2.5), (0.095, 0.034, 3.4), (0.095, 0.03, 3.5), (0.1, 0.03, 3.5)]
 LIFT = 0.006
@@ -56,11 +56,11 @@ STRIPES = [(0.045, 0.08), (0.11, 0.145), (0.175, 0.21)]
 # Ribs across (roll, knot): a rib every `period` along the sweep, rings at `per` points of it, the
 # radius dipping by `depth` of the section into narrow grooves (`power` below 1 keeps the crests
 # round and wide; `mean` keeps the average size).
-ACROSS = {"period": 0.064, "per": 4, "depth": 0.15, "power": 0.5, "mean": 0.7}
+ACROSS = {"period": 0.077, "per": 6, "depth": 0.118, "power": 0.5, "mean": 0.7}
 # Ribs along (flat end): `count` ribs over the front, `samples` vertices each, `depth` of the
 # section's half depth. Every section has the same points: `count` × `samples` + 1 over the front,
 # reaching `reach` radians past the silhouette, and `back` over the unseen back.
-ALONG = {"count": 4, "samples": 3, "depth": 0.45, "power": 0.6, "mean": 0.5, "reach": 0.35, "back": 3}
+ALONG = {"count": 5, "samples": 4, "depth": 0.31, "power": 0.6, "mean": 0.5, "reach": 0.35, "back": 3}
 # Points per curve when measuring arc lengths, and rings per rounded end of a sweep.
 DENSE, CAP_RINGS = 400, 4
 # Lengths along a sweep count depth less, as the camera sees them: the roll's ends turn away and
@@ -76,8 +76,8 @@ FRINGE = {"count": 7, "pitch": 0.03, "splay": 6.0, "length": 0.085, "sink": 0.01
 # pastel and the plush adds a light rim (a bandana in #d81f2a came out salmon pink). Roll and end
 # are one part, so a low glow keeps the end from fading to rose below the roll.
 SWATCH = {
-    "Schalrot": ("#a00a18", 0.12, 0.85, 1),
-    "Schalcreme": ("#f3dcb4", 0.5, 0.85),
+    "Schalrot": ("#c5132c", 0.19, 0.91, 1),
+    "Schalcreme": ("#ffebc7", 0.36, 0.92),
 }
 
 
@@ -228,6 +228,11 @@ def wrap_mesh():
     """The roll round the neck."""
     count = len(WRAP)
     samples, _, _, _ = path_samples(WRAP, [(h, w, 2.0) for h, w in WRAP_SECTIONS], [0.0] * count, [1.0] * count)
+    # Am Knoten drückt das äußere Stück die Wicklung zusammen.
+    for point, *_ in samples:
+        press = math.exp(-((point.x - 0.174) / 0.141) ** 2)
+        point.z -= 0.038 * press
+        point.y += 0.019 * press
     ups = [Vector((p.x, 0, p.z - NECK_AXIS_Z)).normalized() for p, _, _, _ in samples]
     start, body, end, a, b, _ = knit_sweep(samples, ups)
     rings = start + body + end
@@ -272,7 +277,8 @@ def fringe_mesh(end, frame):
         root = end + n * (offset * f["pitch"]) - t * f["sink"]
         points = []
         for u in (0.0, 0.5, 1.0):
-            p = root + direction * (f["length"] * u)
+            length = f["length"] * (1.12 + 0.15 * math.sin(k * 2.7))
+            p = root + direction * (length * u) + n * (0.008 * math.sin(k * 1.7) * u ** 2)
             points.append(Vector((p.x, p.y, surface_z(p.x, p.y) + LIFT + f["sections"][1][1])))
         sections = [f["sections"][0], f["sections"][0], f["sections"][1], f["sections"][2], f["sections"][2]]
         samples = [(p, h, w) for p, (h, w) in zip(catmull(points, 5), sections)]
@@ -286,8 +292,15 @@ def build(collection):
     strip, stripes, (end, frame) = tail_meshes()
     wrap = wrap_mesh()
     fringe = fringe_mesh(end, frame)
-    generator.add_mesh(collection, "knit_scarf_red", merge([wrap, strip]), red)
-    generator.add_mesh(collection, "knit_scarf_cream", merge([stripes, fringe]), cream)
+    main = generator.add_mesh(collection, "knit_scarf_red", merge([wrap, strip]), red).data
+    trim = generator.add_mesh(collection, "knit_scarf_cream", merge([stripes, fringe]), cream).data
+    # The ink shader expands along normals. At a shared ring both bands must expand together.
+    border = {v.co[:]: v.normal.copy() for v in trim.vertices}
+    shared = {v.co[:]: (border[v.co[:]] + v.normal).normalized()
+              for v in main.vertices if v.co[:] in border}
+    for mesh in (main, trim):
+        mesh.normals_split_custom_set_from_vertices([shared.get(v.co[:], v.normal) for v in mesh.vertices])
 
 
-generator.run("knit-scarf", "Körper", build, __file__)
+if __name__ == "__main__":
+    generator.run("knit-scarf", "Körper", build, __file__)

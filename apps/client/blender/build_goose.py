@@ -62,7 +62,7 @@ BEAK = {"up": -0.1, "lean": (-0.35, -0.08, 0.0), "upper": (0.08, 0.046, 0.075), 
 # The wing: a teardrop of circles from front to tip, three scallops along its lower back edge.
 WING = {
     "centre": (0.17, -0.44), "front": (0.0, -0.45), "tip": (0.46, -0.35), "radii": (0.13, 0.03), "count": 12,
-    "scallops": [(0.13, -0.485, 0.075), (0.25, -0.445, 0.06), (0.36, -0.41, 0.045)], "lift": 0.004, "half": 0.022,
+    "scallops": [(0.13, -0.5, 0.084), (0.256, -0.461, 0.073), (0.375, -0.418, 0.059)], "lift": 0.006, "half": 0.03,
 }
 # Two webbed feet below the body, soles to the front: (x, y, z, roll in degrees), and the foot as
 # circles about unit size, heel up, three round toes down.
@@ -72,8 +72,8 @@ FOOT = {"r": 0.12, "half": 0.03, "tilt": (0, 0.3, 1), "circles": [(0, 0.42, 0.32
 # name -> (hex, glow, fluff, tint). Deeper than they show: the app lightens every colour towards pastel.
 # Body, wing and cheeks are plush; beak, feet and eyes keep a little gloss.
 SWATCH = {
-    "Gänseweiß": ("#fff7ea", 1.0, 0.6, 1.0),
-    "Gänseflügel": ("#dfb071", 0.6, 0.6, 0.51),
+    "Gänseweiß": ("#fff1de", 0.62, 0.81, 1.0),
+    "Gänseflügel": ("#e4af6a", 0.44, 0.74, 0.54),
     "Gänseorange": ("#ff6f00", 0.2, 0.2),
     "Gänseschnabel": ("#e04a0c", 0.2, 0.2),
     "Gänseauge": ("#1d1630", 0.1),
@@ -192,7 +192,7 @@ def build(collection):
     white = mat("Gänseweiß")
     verts, faces = surface_nets(goose_sdf, GRID["low"], GRID["high"], GRID["step"])
     body = generator.add_mesh(collection, "goose_body", outward((verts, faces)), white)
-    body.modifiers.new("Vereinfachen", "DECIMATE").ratio = min(1.0, GRID["verts"] / len(verts))
+    generator.thin(body, GRID["verts"], goose_sdf)
     generator.add_mesh(collection, "goose_curl", curl_mesh(), white)
     generator.add_mesh(collection, "goose_wing", wing_mesh(), mat("Gänseflügel"))
     eyes, glints, cheeks = face_meshes()
@@ -204,4 +204,5 @@ def build(collection):
     generator.add_mesh(collection, "goose_beak_lower", lower, mat("Gänseschnabel"))
 
 
-generator.run("goose", "Hände", build, __file__)
+if __name__ == "__main__":
+    generator.run("goose", "Hände", build, __file__)

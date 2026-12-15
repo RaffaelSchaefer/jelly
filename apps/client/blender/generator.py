@@ -128,11 +128,28 @@ def cosmetic_collection(name, slot):
     return collection
 
 
+def enamel(key):
+    """Illustrative Farbflächen. Die Neonfarbe bleibt frei von Texturen und Glanz."""
+    if key not in ("bfg", "nail-sword"):
+        return
+    materials = {obj.active_material for obj in bpy.data.collections[key].objects}
+    for mat in materials:
+        if mat.get("neon"):
+            continue
+        if key == "nail-sword":
+            mat["glow"] = 0.56
+            mat["fluff"] = 0.17
+        else:
+            mat["glow"] = 0.16
+            mat["fluff"] = 0.43
+
+
 def rebuild(collection, build):
+    """Ersetzt ausschließlich die Objekte dieser Sammlung und ihre verwaisten Meshes."""
     for obj in list(collection.all_objects):
+        mesh = obj.data if obj.type == "MESH" else None
         bpy.data.objects.remove(obj, do_unlink=True)
-    for mesh in list(bpy.data.meshes):
-        if mesh.users == 0:
+        if mesh is not None and mesh.users == 0:
             bpy.data.meshes.remove(mesh)
     build(collection)
 
@@ -152,6 +169,9 @@ def run(name, slot, build, script):
     args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     collection = cosmetic_collection(name, slot)
     rebuild(collection, build)
+    from refine_head import finish
+    finish(name)
+    enamel(name)
     if "--save" in args:
         save(script)
     if "--export" in args:

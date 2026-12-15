@@ -19,6 +19,7 @@ import math
 import os
 import sys
 
+import bpy
 import numpy as np
 from mathutils import Vector
 
@@ -38,7 +39,10 @@ HEAD = {"at": (0.0, -0.3, 1.03), "size": (0.39, 0.33, 0.31)}
 # `flat` as deep as wide. The tips stay below the pet's mouth.
 EAR = {"balls": [(0.2, -0.1, 1.0, 0.125), (0.29, 0.085, 0.98, 0.05)], "flat": 0.6}
 # The +x cheek fluff, mirrored: tufts from inside the head out past its lower sides.
-CHEEK_FLUFF = [[(0.29, -0.35, 1.01, 0.06), (0.455, -0.4, 1.0, 0.013)], [(0.27, -0.43, 1.0, 0.055), (0.41, -0.5, 0.99, 0.012)]]
+CHEEK_FLUFF = [
+    [(0.29, -0.347, 1.01, 0.07), (0.382, -0.384, 1.015, 0.044), (0.455, -0.379, 1.0, 0.017)],
+    [(0.27, -0.42, 1.0, 0.068), (0.344, -0.478, 1.0, 0.038), (0.412, -0.487, 0.99, 0.015)],
+]
 # Two front paws peeking out below the chin.
 PAWS = {"at": (0.11, -0.88, 1.19), "size": (0.085, 0.07, 0.085)}
 # The tail: a curve from the right hip, out and up beside the head, curling in at the tip, and
@@ -49,7 +53,7 @@ TAIL = {
     "samples": 16,
 }
 # How soft the seams are.
-SEAMS = {"head": 0.06, "ear": 0.04, "cheek": 0.03, "paw": 0.03, "tail": 0.04}
+SEAMS = {"head": 0.06, "ear": 0.04, "cheek": 0.042, "paw": 0.03, "tail": 0.04}
 # Surface nets: the box round the piece and its grid step; Decimate thins it to its budget.
 GRID = {"low": (-0.62, -1.02, 0.6), "high": (0.74, 0.28, 1.44), "step": 0.011}
 BUDGET = 2300
@@ -93,8 +97,8 @@ COLLAR = {"points": [(x, -0.578 - 0.026 * math.cos(math.pi * x / 0.5)) for x in 
 # round its middle (thickness, half width); the slot across its lower front, at a share of the
 # radius below the middle, with round holes at both ends; the ring on top that holds it.
 BELL = {
-    "radius": 0.047,
-    "drop": 0.054,
+    "radius": 0.054,
+    "drop": 0.06,
     "band": (0.0045, 0.0065),
     "slot": {"at": -0.42, "half": 0.026, "thick": 0.0048, "hole": 0.0095, "sink": 0.0016},
     "ring": {"radius": 0.014, "thick": 0.0055},
@@ -103,15 +107,15 @@ BELL = {
 # name -> (hex, glow, fluff, tint). Plush all over, only eyes, collar and bell keep their gloss. The
 # fur takes the wearer's colour, the stripes a darker, bib and tail tip a pale shade of it.
 SWATCH = {
-    "Kätzchenfell": ("#f2a04e", 0.5, 0.6, 1.0),
-    "Kätzchenstreifen": ("#c9742a", 0.4, 0.6, 0.72),
+    "Kätzchenfell": ("#ef974a", 0.34, 0.82, 1.0),
+    "Kätzchenstreifen": ("#bd5d20", 0.32, 0.76, 0.6),
     "Kätzchenbauch": ("#fff1dc", 1.0, 0.8, 1.75),
     "Kätzchenrosa": ("#ff7fa6", 0.6, 0.5),
     "Kätzchenauge": ("#1d1630", 0.1),
     "Kätzchenblick": ("#5f6ad8", 0.4),
     "Kätzchenglanz": ("#fffaf0", 1.0),
     "Kätzchenmund": ("#2a1626", 0.1, 0.7),
-    "Halsbandrosa": ("#ff4f86", 0.6, 0.15),
+    "Halsbandrosa": ("#e32768", 0.34, 0.32),
     "Glöckchengold": ("#f0a414", 0.35),
     "Glöckchenrand": ("#c4730c", 0.3),
     "Glöckchenschlitz": ("#3a2206", 0.1, 0.6),
@@ -309,7 +313,12 @@ def bell_meshes(centre):
 
 def build(collection):
     """The plush piece and everything on it: stripes, bib, tail tip, pink, eyes, mouth, collar."""
-    mats = {name: generator.material(name, *swatch) for name, swatch in SWATCH.items()}
+    # Das große Glöckchen am Halsband nutzt dieselben Materialien.
+    shared = {"Glöckchengold", "Glöckchenschlitz"}
+    mats = {}
+    for name, swatch in SWATCH.items():
+        existing = bpy.data.materials.get(name) if name in shared else None
+        mats[name] = existing or generator.material(name, *swatch)
     body = generator.add_implicit(collection, "kitten_body", kitten_sdf, GRID, mats["Kätzchenfell"], BUDGET)
     tip = generator.add_implicit(collection, "kitten_tip", tip_sdf, GRID, mats["Kätzchenbauch"], 400)
     eyes, irises, glints = eye_meshes()
@@ -335,4 +344,5 @@ def build(collection):
     assert not found, found
 
 
-generator.run("kitten", "Hände", build, __file__)
+if __name__ == "__main__":
+    generator.run("kitten", "Hände", build, __file__)

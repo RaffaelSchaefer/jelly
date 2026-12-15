@@ -55,27 +55,28 @@ def paint(port):
     pocket = p.named("Rucksackcreme__backpack_pocket")[0]
     # Webbing: a woven grain over the whole strap, then a stitched row along each edge. The frog is
     # tinted: greys only, darker freckles round its face.
-    p.pattern("webbing", "weave", [straps], low=tone(0.7), high=tone(1.15), scale=42)
+    p.pattern("webbing", "weave", [straps], low=tone(0.62), high=tone(1.23), scale=35)
     # After the fills: a fill covers what lies below it, the baked shade too.
-    p.shade(0.5)
+    p.tile("fabric", [pocket], scale=4.5, opacity=0.64)
+    p.shade(0.62, resolution=2048)
     p.layer("frog freckles", [body])
     for across, up, size in [(-0.11, 0.07, 0.03), (-0.135, 0.03, 0.02), (0.12, 0.06, 0.026), (0.145, 0.02, 0.018), (0.0, 0.12, 0.024), (-0.03, 0.15, 0.016), (-0.15, -0.14, 0.03), (0.15, -0.16, 0.028), (-0.12, -0.2, 0.02), (0.13, -0.22, 0.02)]:
-        p.dot(body, frog(across, up), tone(0.62), size * 1.15)
+        p.dot(body, frog(across, up), tone(0.5), size * 1.24)
 
     p.layer("strap stitches", [straps])
     for side in (1, -1):
         for edge in (-0.036, 0.036):
             line = [chest(side * (x + edge), y) for x, y in [(0.47, 0.1), *PADDED[1:], (0.485, -0.3)]]
             for dash in dashes(line, 0.02, 0.014):
-                p.stroke(straps, dash, tone(1.5), 0.007)
+                p.stroke(straps, dash, tone(1.72), 0.009)
 
     # The pocket: a darker hem inside its edge and a row of light stitches on it.
     p.layer("pocket hem", [pocket])
     (cx, cy), (rx, ry) = BELLY["at"], BELLY["size"]
     ring = [frog(cx + 0.8 * rx * math.cos(a), cy + 0.78 * ry * math.sin(a)) for a in (2 * math.pi * k / 48 for k in range(49))]
-    p.stroke(pocket, ring, tone(0.8), 0.012)
+    p.stroke(pocket, ring, tone(0.67), 0.014)
     for dash in dashes(ring, 0.012, 0.01):
-        p.stroke(pocket, dash, tone(1.25), 0.004)
+        p.stroke(pocket, dash, tone(1.55), 0.006)
     p.save()
     return p.publish()
 

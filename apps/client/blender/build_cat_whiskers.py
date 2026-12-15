@@ -27,24 +27,24 @@ from shapes import blob, decal_badge, merge, mirror_x, on_pet, outward, problems
 # at `tip` (x, y, z), out past the head's edge and a little to the front. The roots lie outside the
 # cheek's window (|x| < 0.405) with their ink, far from the mouth, and the fan opens wide.
 WHISKERS = [
-    {"root": (0.455, 0.505), "bend": (0.615, 0.585, 0.47), "tip": (0.77, 0.69, 0.42)},
-    {"root": (0.47, 0.43), "bend": (0.66, 0.425, 0.44), "tip": (0.845, 0.455, 0.4)},
-    {"root": (0.455, 0.355), "bend": (0.615, 0.275, 0.47), "tip": (0.775, 0.235, 0.42)},
+    {"root": (0.455, 0.505), "bend": (0.598, 0.555, 0.49), "tip": (0.775, 0.722, 0.425)},
+    {"root": (0.47, 0.43), "bend": (0.655, 0.408, 0.455), "tip": (0.862, 0.47, 0.415)},
+    {"root": (0.455, 0.355), "bend": (0.598, 0.254, 0.488), "tip": (0.749, 0.219, 0.425)},
 ]
 # Radius at the root, the bend and the tip: plump at the cheek, slimmer to the round tip.
-THICK = (0.0175, 0.014, 0.0095)
+THICK = (0.019, 0.014, 0.008)
 LIFT = 0.004
 # The app's ink for this cosmetic and a little air: what keeps the face's windows clear.
 ROOM = 0.014 + 0.006
 # The nose: its outline round its centre, the corners rounded by smoothing, a cushion `half` high.
 NOSE = {"at": (0.0, 0.572), "outline": [(-0.052, 0.024), (0.052, 0.024), (0.0, -0.032)], "half": 0.018, "lift": 0.012}
 # The glint on the nose: offset (x, y) from its centre, radius and depth.
-GLINT = {"offset": (-0.017, 0.009), "radius": 0.0095, "deep": 0.004}
+GLINT = {"offset": (-0.017, 0.009), "radius": 0.0075, "deep": 0.0035}
 
 # name -> (hex, glow). White whiskers, a pink nose deeper than it shows: the app lightens colours.
 SWATCH = {
     "Schnurrweiß": ("#ffffff", 1.0),
-    "Nasenrosa": ("#ff6f9c", 0.6),
+    "Nasenrosa": ("#fc5889", 0.45),
     "Nasenglanz": ("#ffffff", 1.0),
 }
 
@@ -81,4 +81,5 @@ def build(collection):
     assert not found, found
 
 
-generator.run("cat-whiskers", "Gesicht", build, __file__)
+if __name__ == "__main__":
+    generator.run("cat-whiskers", "Gesicht", build, __file__)

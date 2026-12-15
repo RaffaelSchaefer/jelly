@@ -3,7 +3,7 @@
     python3 paint_headset.py [port]      # a TextureCraft window with --control <port>
 
 The headband gets a soft middle seam with a row of stitches on either side, each cup a round
-speaker grille of dots on its outer cap and a stitched seam round its rim, the cushions soft
+speaker grille of dots on its outer cap and a row of dimples round its rim, the cushions soft
 pleats where they are gathered round the cup and a fine cloth grain. Band, cups and mic take the
 wearer's colour: greys only. The model has no generator (modelled by hand), so every measure comes
 from its own vertices (`HeadsetPainter`); paint_headset_neutral.py paints its twin the same way.
@@ -78,7 +78,7 @@ def paint_headset(name, port, band, cup, pad, stitch=0.05, bold=1.0):
     """Paints the headset `name` from its parts band, cup and pad; `stitch` is how far the rows of
     stitches lie from the band's middle, `bold` widens seam and stitches on the band."""
     p = HeadsetPainter(name, port)
-    p.shade(0.45)
+    p.shade(0.62)
 
     # Headband: a soft middle seam and a row of stitches on either side of it.
     p.layer("band seam", [band])
@@ -101,11 +101,14 @@ def paint_headset(name, port, band, cup, pad, stitch=0.05, bold=1.0):
                     p.dot(cup, (side * (outer + 0.05), cy + dy, cz + dz), tone(0.68), 0.026)
         # A stitched seam round the cup's rim, halfway across its side.
         p.layer(f"cup seam {side}", [cup])
-        middle = (inner + outer) / 2
-        rim = [(side * middle, cy + (radius + 0.05) * math.sin(t), cz + (radius + 0.05) * math.cos(t)) for t in (2 * math.pi * k / 96 for k in range(97))]
-        p.stroke(cup, rim, tone(0.76), 0.014, hardness=50)
-        for dash in dashes([(side * (middle + 0.03), y, z) for _, y, z in rim], 0.03, 0.02):
-            p.stroke(cup, dash, tone(1.45), 0.012)
+        middle = inner + 0.53 * (outer - inner)
+        # One circular row of pressed dimples. A wide spacing keeps the marks separate
+        # at desktop size, even where the curved shell turns away from the viewer.
+        for k in range(32):
+            t = math.tau * (k + 0.5) / 32
+            point = (side * middle, cy + radius * math.sin(t), cz + radius * math.cos(t))
+            p.dot(cup, point, tone(0.65), 0.024, hardness=68)
+            p.dot(cup, (side * (middle + 0.009), *point[1:]), tone(1.48), 0.016)
 
         # The cushion: gathered pleats across it, all round.
         (py, pz), pr, pin, pout = p.disc(pad, side)
@@ -114,13 +117,14 @@ def paint_headset(name, port, band, cup, pad, stitch=0.05, bold=1.0):
             t = 2 * math.pi * (k + 0.25) / 18
             pleat = [(side * x, py + (pr + 0.04) * math.sin(t), pz + (pr + 0.04) * math.cos(t)) for x in (pin + 0.02, (pin + pout) / 2, pout - 0.04)]
             p.stroke(pad, pleat, tone(0.8), 0.024, hardness=30)
-    p.tile("fabric", [pad], scale=5, opacity=0.6)
+    p.tile("padding", [pad], scale=8, opacity=0.78)
+    p.tile("fabric", [band], scale=1.6, opacity=0.24)
     p.save()
     return p.publish()
 
 
 def paint(port):
-    return paint_headset("headset", port, "Erdbeere__band", "Erdbeere__cup", "Creme__pad")
+    return paint_headset("headset", port, "Bügelstoff__band", "Erdbeere__cup", "Ohrpolster__pad")
 
 
 if __name__ == "__main__":

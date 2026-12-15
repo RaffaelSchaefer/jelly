@@ -59,13 +59,13 @@ def paint(port):
     p = Painter("bell-collar", port)
     collar = p.named("Glöckchenrosa")
     bell = p.named("Glöckchengold")[0]
-    p.shade(0.45)
-    p.tile("fabric", collar, scale=4, opacity=0.5)
+    p.shade(0.65)
+    p.tile("fabric", collar, scale=3.6, opacity=0.64)
 
     p.layer("collar stitches", collar)
     for side in (1, -1):
         for dash in dashes(stitch_line(side), 0.022, 0.014):
-            p.stroke(collar[0], dash, tone(1.45), 0.011)
+            p.stroke(collar[0], dash, tone(1.55), 0.012)
 
     # The bell's seam: round its front at the height of its centre, where the GLB's front is deepest.
     front = p.bounds(bell)[1][2]
@@ -75,7 +75,9 @@ def paint(port):
         x = -0.95 * BELL_R + 1.9 * BELL_R * k / 40
         seam.append((x, BELL_Y, centre_z + math.sqrt(BELL_R**2 - x * x) + 0.03))
     p.layer("bell seam", [bell])
-    p.stroke(bell, seam, tone(0.68), 0.016, step=0.002)
+    p.stroke(bell, seam, tone(0.57), 0.016, step=0.002)
+    lip = [(x, y + 0.013, z) for x, y, z in seam]
+    p.stroke(bell, lip, tone(1.35), 0.009, step=0.002)
     p.save()
     return p.publish()
 

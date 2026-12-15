@@ -45,6 +45,11 @@ def paint(port):
     fur = p.named("Kätzchenfell")[0]
     p.shade(0.35, parts=[fur, *p.named("Kätzchenbauch", "Kätzchenstreifen")])
 
+    # Die Glocke wirft einen weichen Schatten auf das Lätzchen.
+    bib = p.named("Kätzchenbauch__kitten_bib")[0]
+    p.layer("Glöckchenschatten", [bib])
+    p.dot(bib, p.front(bib, 0, -0.677), tone(0.54), 0.145, hardness=8)
+
     # A paler muzzle: two soft round pads either side below the nose, the mouth lies on them.
     p.layer("muzzle", [fur])
     for side in (1, -1):

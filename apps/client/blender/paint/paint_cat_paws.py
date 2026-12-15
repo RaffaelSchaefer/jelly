@@ -13,8 +13,8 @@ import sys
 from paintkit import Painter, tone
 
 TOES = [36, 72, 108, 144]
-TOE_REACH = 0.225
-BEAN, BEAN_DROP = (0.036, 0.043), 0.014
+TOE_REACH = [0.222, 0.242, 0.242, 0.222]
+BEAN, BEAN_DROP = (0.041, 0.048), 0.014
 PAD = {"centre": (0.0, -0.115), "circles": [(0.0, -0.082, 0.078), (-0.063, -0.135, 0.051), (0.0, -0.148, 0.055), (0.063, -0.135, 0.051)]}
 
 
@@ -94,12 +94,12 @@ def paint(port):
 
     # The beans deepen toward their rim, so they read as cushions: an inset ring round each.
     p.layer("bean rims", [beans])
-    for angle in TOES:
-        x, y = arc(angle, TOE_REACH)
+    for angle, reach in zip(TOES, TOE_REACH):
+        x, y = arc(angle, reach)
         ring = [(x + 0.8 * BEAN[0] * math.cos(t), y - BEAN_DROP + 0.8 * BEAN[1] * math.sin(t)) for t in (2 * math.pi * k / 24 for k in range(25))]
-        p.stroke2d(beans, ring, tone(0.8), 0.012, hardness=20)
+        p.stroke2d(beans, ring, tone(0.66), 0.014, hardness=30)
     for run in pad_rim(0.8):
-        p.stroke2d(beans, run, tone(0.8), 0.016, hardness=20)
+        p.stroke2d(beans, run, tone(0.66), 0.017, hardness=30)
     p.save()
     return p.publish()
 

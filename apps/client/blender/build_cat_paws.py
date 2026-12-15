@@ -31,14 +31,14 @@ from shapes import (  # noqa: E402
 PALM = {"at": (0.0, -0.02, 0.0), "size": (0.268, 0.258, 0.205)}
 # The toes in an arc round the palm's centre: per toe its angle in degrees (90 is straight up), its
 # distance from the centre, its radius and how far it sits to the front. They melt in by `soft`.
-TOES = [(36, 0.222, 0.074, 0.05), (72, 0.225, 0.082, 0.06), (108, 0.225, 0.082, 0.06), (144, 0.222, 0.074, 0.05)]
-SOFT = 0.03
+TOES = [(36, 0.222, 0.074, 0.05), (72, 0.242, 0.085, 0.074), (108, 0.242, 0.085, 0.074), (144, 0.222, 0.074, 0.05)]
+SOFT = 0.026
 # The big pad: a union of circles (x, y, radius) round its centre, a round top and three lobes
 # below. The toe beans: ovals of half sizes (across, up) on each toe's front, a little below its top.
 PAD = {"centre": (0.0, -0.115), "circles": [(0.0, -0.082, 0.078), (-0.063, -0.135, 0.051), (0.0, -0.148, 0.055), (0.063, -0.135, 0.051)]}
-BEAN = {"size": (0.036, 0.043), "drop": 0.014}
+BEAN = {"size": (0.041, 0.048), "drop": 0.014}
 # Every bean is a cushion `half` high, `lift` above the fur.
-CUSHION = {"half": 0.015, "lift": 0.001}
+CUSHION = {"half": 0.022, "lift": -0.002}
 # Surface nets: the box round the paw and its grid step; each part is thinned to its budget.
 GRID = {"low": (-0.34, -0.33, -0.26), "high": (0.34, 0.36, 0.31), "step": 0.0065}
 BUDGET = 1800
@@ -46,8 +46,8 @@ BUDGET = 1800
 # name -> (hex, glow, fluff, tint). Plush fur in the wearer's colour, pink beans with a little gloss
 # left, like soft rubber.
 SWATCH = {
-    "Pfotenfell": ("#f2a04e", 0.5, 0.7, 1.0),
-    "Pfotenrosa": ("#ff7fa6", 0.7, 0.3),
+    "Pfotenfell": ("#f2a04e", 0.36, 0.9, 1.0),
+    "Pfotenrosa": ("#fc648f", 0.38, 0.45),
 }
 
 CENTRE = np.array(PALM["at"][:2])
@@ -98,4 +98,5 @@ def build(collection):
     generator.add_mesh(collection, "cat_paws_beans", beans(), mats["Pfotenrosa"])
 
 
-generator.run("cat-paws", "Hände", build, __file__)
+if __name__ == "__main__":
+    generator.run("cat-paws", "Hände", build, __file__)

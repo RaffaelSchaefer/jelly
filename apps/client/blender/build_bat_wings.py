@@ -44,10 +44,10 @@ TIP, POINTS, ROOT_LOW = [(1.19, 0.55), (1.33, 0.35)], [(1.17, 0.02), (0.9, -0.07
 ROUND = 0.07
 ARCH = 40
 # Three scallops between the points (the last one runs into the body): how deep each bites in.
-BITES = [0.085, 0.075, 0.06]
+BITES = [0.087, 0.081, 0.064]
 BITE_END = (0.68, -0.12)
 # How round the little finger points stay.
-POINT_SOFT = 0.045
+POINT_SOFT = 0.051
 
 # The cushion: centre plane, round rim (height, width), dome on the front (height, width), back rim.
 WING_Z = 0.05
@@ -60,7 +60,7 @@ BACK = 0.022
 PANEL = {"inset": 0.06, "centre": (0.95, 0.3), "points": 80, "lift": 0.003, "half": 0.009}
 # The patch's profile (scale of the outline, height in halves): the wall dips under the membrane, a
 # narrow round edge, then flat.
-PANEL_PROFILE = [(1.0, -1.0), (1.0, 0.0), (0.98, 0.7), (0.95, 1.0), (0.7, 1.0), (0.35, 1.0)]
+PANEL_PROFILE = [(1.0, -1.0), (1.0, 0.0), (0.97, 0.8), (0.92, 1.0), (0.76, 1.0), (0.6, 1.0), (0.44, 1.0), (0.28, 1.0), (0.14, 1.0)]
 # The claw: a stubby hook from inside the wrist up and out, (x, y) offsets from the wrist with
 # (across, deep) half sections, tapering to a round point. Its foot lies inside the membrane.
 CLAW_Z = WING_Z + 0.01
@@ -73,9 +73,9 @@ WING_BUDGET = 1300
 
 # name -> (hex, glow, fluff, tint). Deeper than they show: the app lightens every colour towards pastel.
 SWATCH = {
-    "Fledermauslila": ("#2e1f4a", 0.15, None, 0.27),
-    "Fledermaushaut": ("#5a3f8e", 0.25, None, 1),
-    "Fledermausknochen": ("#6a4c9e", 0.3, None, 1.03),
+    "Fledermauslila": ("#2e1f4a", 0.12, 0.18, 0.27),
+    "Fledermaushaut": ("#5a3f8e", 0.17, 0.43, 1),
+    "Fledermausknochen": ("#7957b6", 0.35, None, 1.12),
 }
 
 
@@ -184,16 +184,32 @@ def front(s):
     return rise(s, *RIM) + PUFF[0] * ease(s, PUFF[1])
 
 
+def folds(points):
+    """Die Haut hängt zwischen den Fingern durch. Ihre Achsen entsprechen paint_bat_wings.py."""
+    base = np.array((0.99, 0.55))
+    offsets = points[:, :2] - base
+    relief = np.zeros(len(points))
+    for tip in [(1.255, 0.42), (1.075, 0.15), (0.875, 0.05)]:
+        axis = np.array(tip) - base
+        t = np.clip((offsets[:, 0] * axis[0] + offsets[:, 1] * axis[1]) / (axis @ axis), 0, 1)
+        across = offsets - t[:, None] * axis
+        distance2 = np.sum(across * across, axis=1)
+        narrow = np.exp(-distance2 / 0.043**2)
+        broad = np.exp(-distance2 / 0.112**2)
+        relief += (0.034 * narrow - 0.016 * broad) * np.sin(np.pi * t) ** 2
+    return relief
+
+
 def wing_sdf(points):
     d = outline_sd(points)
     s = np.maximum(-d, 0)
-    z = points[:, 2] - WING_Z
+    z = points[:, 2] - WING_Z - folds(points)
     return np.maximum(d, np.maximum(z - front(s), -z - rise(s, BACK, RIM[1])))
 
 
 def wing_front(points):
     """Below the membrane's front as a height field: the panel is laid onto it."""
-    return points[:, 2] - WING_Z - front(np.maximum(-outline_sd(points), 0))
+    return points[:, 2] - WING_Z - folds(points) - front(np.maximum(-outline_sd(points), 0))
 
 
 def panel_mesh():
@@ -216,7 +232,7 @@ def add_wing_mesh(collection, name, mesh_data, material, budget=None):
     """One wing's mesh, thinned to `budget` vertices, then mirrored to the left."""
     obj = generator.add_mesh(collection, name, mesh_data, material)
     if budget:
-        obj.modifiers.new("Vereinfachen", "DECIMATE").ratio = min(1.0, budget / len(mesh_data[0]))
+        generator.thin(obj, budget, wing_sdf)
     mirror = obj.modifiers.new("Spiegel", "MIRROR")
     mirror.use_axis[0] = True
     mirror.use_mirror_merge = False
@@ -230,4 +246,5 @@ def build(collection):
     add_wing_mesh(collection, "bat_claw", claw_mesh(), mat("Fledermausknochen"))
 
 
-generator.run("bat-wings", "Körper", build, __file__)
+if __name__ == "__main__":
+    generator.run("bat-wings", "Körper", build, __file__)

@@ -6,7 +6,7 @@ The fur gets a plush toy's markings along the long body: a paler belly along
 its underside, a darker stripe down its back, both from the neck to the feet,
 and a stitched seam where belly and flank meet; the creases of fur and cream
 tuft, paws and feet get a soft baked shade. The fur is tinted: greys only.
-Face and hearts stay as they are. Numbers mirror build_long_schnoerbi.py.
+The hearts carry a stitched hem. Numbers mirror build_long_schnoerbi.py.
 """
 import math
 import sys
@@ -78,6 +78,21 @@ def paint(port):
     p.layer("seam", [fur])
     for dash in dashes(side_line(-0.145, 0.17, 0.9), 0.03, 0.02):
         p.line(fur, dash, tone(0.64), 0.012)
+    # Jedes Herz ist ein eigenes Stück Filz. Die Ringe des Abzeichens werden beim
+    # Export geteilt. Aus den Abständen auf der x-Achse gewinnen wir die Gruppen wieder.
+    for heart in p.named("Herzlila", "Herzmint", "Herzgelb"):
+        p.layer("Filzstiche", [heart])
+        patches = []
+        for point in sorted(p.parts[heart]["positions"]):
+            if not patches or point[0] - patches[-1][-1][0] > 0.12:
+                patches.append([])
+            patches[-1].append(point)
+        for patch in patches:
+            cx, cy = [(min(axis) + max(axis)) / 2 for axis in list(zip(*patch))[:2]]
+            for angle in (0.4, 1.15, 2.0, 2.75, 3.65, 4.35, 5.1, 5.8):
+                edge = max(patch, key=lambda pt: (pt[0] - cx) * math.cos(angle) + (pt[1] - cy) * math.sin(angle))
+                thread = [(cx + t * (edge[0] - cx), cy + t * (edge[1] - cy)) for t in (0.62, 0.84)]
+                p.line(heart, thread, tone(1.76), 0.009)
     p.save()
     return p.publish()
 

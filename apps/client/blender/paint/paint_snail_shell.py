@@ -24,7 +24,7 @@ MODELLED = (228, 258, 288)
 # A point counts as on the shell when its triangles cover the cells round it (cell size).
 CELL = 0.012
 
-LINE = tone(0.66)
+LINE = tone(0.59)
 
 
 def spiral():
@@ -104,11 +104,11 @@ def paint(port):
     p = SnailPainter("snail-shell", port)
     shell = p.named("Schneckenkaramell")[0]
     footprint = p.footprint(shell)
-    p.shade(0.3)
+    p.shade(0.55)
 
     # Light at the eye, darker towards the rim.
     p.layer("shell light", [shell])
-    p.dot(shell, on_front(*SPIRAL["eye"]), tone(1.35), 0.22, opacity=70, hardness=0)
+    p.dot(shell, on_front(*SPIRAL["eye"]), tone(1.48), 0.22, opacity=78, hardness=0)
     (cx, cy), (rx, ry) = DISK["at"], DISK["size"]
     rim = [on_front(cx + 0.9 * rx * math.cos(a), cy + 0.9 * ry * math.sin(a)) for a in (2 * math.pi * k / 72 for k in range(73))]
     for run in split(rim, lambda q: p.covers(footprint, q)):
@@ -117,7 +117,10 @@ def paint(port):
     p.layer("growth lines", [shell])
     for line in growth_lines():
         for run in split([on_front(x, y) for x, y in line], lambda q: p.covers(footprint, q)):
-            p.stroke(shell, run, LINE, 0.01)
+            # Zarter Beginn an der Kordel, breiterer Saum zur Außenwindung.
+            mid = len(run) // 2
+            p.stroke(shell, run[:mid + 1], LINE, 0.008)
+            p.stroke(shell, run[mid:], LINE, 0.014)
     p.save()
     return p.publish()
 
