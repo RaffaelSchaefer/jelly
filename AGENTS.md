@@ -473,8 +473,9 @@ ausführen, dazu die Prüfungen von Client und Server, denn beide nutzen das Pak
   auf der Bühne aus `jellies.ts`, bei reduzierter Bewegung nicht. Das Wedeln rechnet `waved` in `toon.vert.glsl` und `outline.vert.glsl`,
   in beiden Zeichen für Zeichen gleich. Ein neues Modell groß ansehen:
   `/scripts/cosmetic-check.html?wear=<Schlüssel>&color=<Farbe>&tint=<Hex>` in der Browser-Vorschau.
-- **Gemaltes Bild eines Cosmetics:** Ein Cosmetic kann ein Bild tragen (512 px, WebP in
-  `packages/jelly-scene/art/cosmetics/<Schlüssel>.webp`, höchstens 40 KB). Es multipliziert die Farbe jedes Materials
+- **Gemaltes Bild eines Cosmetics:** Ein Cosmetic kann ein Bild tragen (WebP in
+  `packages/jelly-scene/art/cosmetics/<Schlüssel>.webp`, 512 px bis 40 KB, für die Auswahl in
+  `art/cosmeticSizes.json` 1024 px bis 120 KB). Es multipliziert die Farbe jedes Materials
   (`PICTURE` in `toon.frag.glsl`): Mittelgrau (linear 0,5) lässt sie, dunkler und heller zeichnet Nähte, Strick,
   Maserung oder Fell hinein. So bleibt Einfärbbares einfärbbar, Neon bleibt ohne Bild. `pnpm pictures` im Paket
   schreibt daraus `src/cosmeticPictureData.ts` (Data-URLs, vom Formatieren ausgenommen), `cosmeticPictures.ts` dekodiert
@@ -482,7 +483,7 @@ ausführen, dazu die Prüfungen von Client und Server, denn beide nutzen das Pak
   Server-Bühne (`img-src 'self'`, dort scheitert auch `data:`). Nie ein Bild in die GLB einbetten, der GLTFLoader
   lüde es über eine blob-URL, die beide verbieten. UVs bekommt nur, was in `TEXTURED` steht
   (`apps/client/blender/unwrap.py`): Der Export legt sie bei jedem Lauf gleich ab und speichert Normalen und UVs
-  quantisiert. Gemalt wird mit TextureCraft über dessen Steuerkanal, je
+  quantisiert. Gemalt wird mit TextureCraft per CLI (Port 0) oder über dessen Steuerkanal, je
   Cosmetic ein Skript `apps/client/blender/paint/paint_<Schlüssel>.py` mit `paintkit.py`, Kacheln aus MaterialCraft in
   `paint/tiles/`. Ändert sich eine Form, ändern sich ihre UVs: Malskript neu laufen lassen und ansehen. Ablauf in der
   README des Blender-Ordners. Vergleich ohne Bild: `/scripts/cosmetic-check.html?wear=<Schlüssel>&plain`, mit `&csp`
