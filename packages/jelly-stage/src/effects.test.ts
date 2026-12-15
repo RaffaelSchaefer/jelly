@@ -13,6 +13,7 @@ import {
   isFreshEvent,
   isPulseEvent,
   updateEffects,
+  visibleAura,
 } from "./effects.ts";
 
 const catalog: StageCatalog = {
@@ -180,4 +181,14 @@ test("an emote lasts as long as its effect, as a nap of the resident at home", (
     key: "sleep" as const,
   };
   assert.deepEqual(findEmote([nap], 1, 9000), { key: "sleep", elapsed: 9, seconds: 14 });
+});
+
+test("only the target trades its aura for the duration of a highlight", () => {
+  const beam = { kind: "spotlight" as const, hue: 0.5, playerId: 7, startedAt: 50, endsAt: 650 };
+  const key = "glow-aura";
+  assert.equal(visibleAura(key, [beam], 7, 49), key);
+  assert.equal(visibleAura(key, [beam], 7, 50), undefined);
+  assert.equal(visibleAura(key, [beam], 8, 200), key);
+  assert.equal(visibleAura(key, [beam], 7, 650), key);
+  assert.equal(visibleAura(key, [{ ...beam, strength: 0.3 }], 7, 200), key);
 });

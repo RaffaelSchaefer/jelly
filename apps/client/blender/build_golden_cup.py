@@ -26,10 +26,10 @@ AXIS_Z = 0.8
 # Material name -> (hex, glow). Warmer than plain yellow: the app's ACES tone mapping and lower
 # glow pale #ffc93c to butter, this one still reads as gold.
 SWATCH = {
-    "Pokalgold": ("#ffb52e", 0.6),
-    "Pokalgold dunkel": ("#d98a14", 0.5),
-    "Pokalschleife": ("#e8364e", 0.4),
-    "Pokalstern": ("#fff0d6", 1.0),
+    "Pokalgold": ("#ffac1b", 0.38),
+    "Pokalgold dunkel": ("#cd720b", 0.27),
+    "Pokalschleife": ("#d71c44", 0.28, 0.58),
+    "Pokalstern": ("#ffebc1", 0.6),
     "Pokalglanz": ("#fff4c8", 1.0),
 }
 
@@ -41,14 +41,17 @@ LIP = {"y": 0.128, "r": 0.445, "tube": 0.07}
 # The camera sits at rim height and sees no inside, a raised one sees this sunken disc under the lip.
 INSIDE = {"y": 0.115, "r": 0.4, "half": 0.02}
 BAND = {"y": -0.1, "gap": 0.01, "radial": 0.024, "height": 0.08}
-STAR = {"r": 0.18, "half": 0.03, "lift": 0.012}
+STAR = {"r": 0.196, "half": 0.045, "lift": 0.01}
 # A painted highlight on the bowl's left, below the band: (angle, y) along it, (half width, half depth).
 GLINT = {"path": [(-0.63, -0.2), (-0.61, -0.32), (-0.55, -0.44)], "sections": [(0.018, 0.01), (0.034, 0.014), (0.018, 0.01)], "lift": 0.006}
 
 # Right handle in the cup's plane, both ends sunk into the bowl. Its outer bar runs along the palm
 # and stops at the hand's inner edge (|x| 0.79): the sticker would paint over the hand beyond it.
 HANDLE = [(0.33, 0.02), (0.48, 0.06), (0.6, 0.06), (0.69, -0.02), (0.725, -0.16), (0.732, -0.32), (0.722, -0.46), (0.675, -0.56), (0.57, -0.615), (0.43, -0.6), (0.2, -0.52)]
-HANDLE_SECTIONS = [(0.08, 0.07), (0.068, 0.06), (0.064, 0.058), (0.062, 0.058), (0.062, 0.058), (0.062, 0.058), (0.062, 0.058), (0.062, 0.058), (0.064, 0.058), (0.07, 0.062), (0.08, 0.07)]
+HANDLE_SECTIONS = [
+    (0.09, 0.085), (0.082, 0.072), (0.061, 0.057), (0.055, 0.056), (0.055, 0.057),
+    (0.058, 0.058), (0.058, 0.058), (0.061, 0.062), (0.07, 0.065), (0.082, 0.073), (0.11, 0.09),
+]
 
 # Stem as (radius, y) from inside the foot up into the bowl, with a round knot on it.
 STEM = [(0.0, -0.96), (0.21, -0.94), (0.13, -0.88), (0.09, -0.82), (0.09, -0.66), (0.16, -0.6), (0.0, -0.56)]
@@ -60,8 +63,7 @@ PLAQUE = {"y": -1.09, "r": 0.15, "aspect": 0.32, "half": 0.022, "lift": 0.004}
 
 def add(collection, part, mesh_data, swatch, mirror=False):
     """One part of the cup in the swatch material `swatch`."""
-    hex_color, glow = SWATCH[swatch]
-    generator.add_mesh(collection, f"golden_cup_{part}", mesh_data, generator.material(swatch, hex_color, glow), mirror)
+    generator.add_mesh(collection, f"golden_cup_{part}", mesh_data, generator.material(swatch, *SWATCH[swatch]), mirror)
 
 
 def around(radius, y, angle):
@@ -129,9 +131,10 @@ def build(collection):
     """All parts of the cup into `collection`."""
     build_bowl(collection)
     build_trim(collection)
-    handle = smooth([(x, y, AXIS_Z) for x, y in HANDLE], HANDLE_SECTIONS, 30)
+    handle = smooth([(x, y, AXIS_Z) for x, y in HANDLE], HANDLE_SECTIONS, 36)
     add(collection, "handle", sweep(handle, ring_size=12, cap_rings=4), "Pokalgold", mirror=True)
     build_base(collection)
 
 
-generator.run("golden-cup", "Hände", build, __file__)
+if __name__ == "__main__":
+    generator.run("golden-cup", "Hände", build, __file__)

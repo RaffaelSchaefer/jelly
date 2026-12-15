@@ -24,7 +24,7 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import generator  # noqa: E402
-from shapes import blob, merge, outward, sdf_gradient, smooth_union, surface_nets, sweep, unit_rows  # noqa: E402
+from shapes import blob, merge, outward, sdf_gradient, smooth_union, sweep, unit_rows  # noqa: E402
 
 # The pet window's camera (PetScene.tsx): the clip uses the silhouette it sees, projected onto z = 0.
 CAMERA = (0.0, 0.1, 5.8)
@@ -52,12 +52,12 @@ SPIRE = {"height": 0.07, "width": 0.15}
 SPIRAL = {"eye": (0.8, 0.34), "outer": 0.25, "turns": 2.5, "growth": 2.1, "end": 165.0, "sense": 1}
 # The groove: depth at the outer end (it shrinks with the spiral). Groove and spire fade out over
 # the outer `fade` of the dome's height, so the outline stays round.
-RELIEF = {"groove": 0.045, "fade": 0.5}
+RELIEF = {"groove": 0.048, "fade": 0.5}
 # Surface nets: box and grid step; Decimate thins the mesh to `verts`.
 GRID = {"low": (0.36, -0.1, -0.14), "high": (1.08, 0.8, 0.26), "step": 0.008, "verts": 2400}
 # The cord: radius at the eye and at the outer end, how far it sinks into the groove (in radii),
 # samples per turn, ring size and cap rings. Within `taper` of the cut it thins to `tip` and ends.
-CORD = {"inner": 0.014, "outer": 0.027, "sink": 0.35, "per_turn": 32, "ring": 10, "caps": 5, "taper": 0.08, "tip": 0.006}
+CORD = {"inner": 0.012, "outer": 0.031, "sink": 0.48, "per_turn": 38, "ring": 10, "caps": 5, "taper": 0.08, "tip": 0.006}
 # The bead at the spiral's start: radius, how far it stands out of the shell (in radii), resolution.
 BEAD = {"r": 0.026, "lift": 0.2, "ring": 16, "stacks": 8}
 # Growth lines across the outer whorl: directions from the eye in degrees; each stroke keeps `gap`
@@ -66,15 +66,15 @@ BEAD = {"r": 0.026, "lift": 0.2, "ring": 16, "stacks": 8}
 # from `ends` (as sin(pi ends) ** fullness of `r`) to full in its middle. The rim is searched over
 # `search` (length, samples) along the ray from the eye.
 GROWTH = {
-    "angles": (228, 258, 288), "gap": 0.018, "margin": 0.04, "bend": 14.0, "r": 0.008, "shortest": 0.05, "sink": 1.3,
+    "angles": (228, 258, 288), "gap": 0.018, "margin": 0.04, "bend": 15.0, "r": 0.011, "shortest": 0.05, "sink": 1.07,
     "ends": 0.1, "fullness": 0.6, "samples": 9, "ring": 8, "caps": 3, "search": (0.5, 201),
 }
 
 # name -> (hex, glow, fluff, tint). Much deeper than they show: the app lightens them towards pastel (a bandana's
 # #d81f2a came out light salmon).
 SWATCH = {
-    "Schneckenkaramell": ("#a8481a", 0.3, None, 1),
-    "Schneckenspirale": ("#f3dcb4", 0.6),
+    "Schneckenkaramell": ("#a8481a", 0.23, 0.16, 1),
+    "Schneckenspirale": ("#ffe3ae", 0.48, 0.46),
     "Schneckenrille": ("#6e2e0c", 0.3, None, 0.41),
 }
 
@@ -206,7 +206,10 @@ def heights(x, y):
     beyond = np.clip(rho - 1, 0, None) * min(DISK["size"])
     dist, scale = spiral_distance(x, y)
     half = scale * (1 - 1 / SPIRAL["growth"]) / 2
-    groove = RELIEF["groove"] * scale / SPIRAL["outer"] * np.square(np.clip(1 - dist / half, 0, 1))
+    # Die Kordel liegt in einer runden Mulde. Eine scharfe Kerbe würde die Normalen
+    # entlang der Mittellinie springen lassen und die Kordel seitlich verschieben.
+    t = np.clip(dist / half, 0, 1)
+    groove = RELIEF["groove"] * scale / SPIRAL["outer"] * (1 - t * t * (3 - 2 * t))
     spire = SPIRE["height"] * np.exp(-np.square(np.hypot(x - SPIRAL["eye"][0], y - SPIRAL["eye"][1]) / SPIRE["width"]))
     fade = np.clip(base / RELIEF["fade"], 0, 1)
     fade = fade * fade * (3 - 2 * fade)
@@ -287,6 +290,7 @@ def growth_mesh():
         angles = angle + SPIRAL["sense"] * math.radians(GROWTH["bend"]) * t
         flat = eye + rhos[:, None] * np.c_[np.cos(angles), np.sin(angles)]
         radii = GROWTH["r"] * np.sin(np.pi * (GROWTH["ends"] + (1 - 2 * GROWTH["ends"]) * t)) ** GROWTH["fullness"]
+        radii *= 0.6 + 0.7 * t
         _, _, centres = on_shell(flat, radii, GROWTH["sink"])
         strokes.append(outward(sweep([(Vector(c), r, r) for c, r in zip(centres, radii)], ring_size=GROWTH["ring"], cap_rings=GROWTH["caps"])))
     return merge(strokes)
@@ -294,11 +298,10 @@ def growth_mesh():
 
 def build(collection):
     """The shell, clipped to the outside of the pet, and the cream cord in its spiral groove."""
-    verts, faces = surface_nets(clipped_sdf, GRID["low"], GRID["high"], GRID["step"])
-    shell = generator.add_mesh(collection, "snail_shell", outward((verts, faces)), mat("Schneckenkaramell"))
-    shell.modifiers.new("Vereinfachen", "DECIMATE").ratio = min(1.0, GRID["verts"] / len(verts))
+    generator.add_implicit(collection, "snail_shell", clipped_sdf, GRID, mat("Schneckenkaramell"), GRID["verts"])
     generator.add_mesh(collection, "snail_spiral", cord_mesh(), mat("Schneckenspirale"))
     generator.add_mesh(collection, "snail_growth", growth_mesh(), mat("Schneckenrille"))
 
 
-generator.run("snail-shell", "Körper", build, __file__)
+if __name__ == "__main__":
+    generator.run("snail-shell", "Körper", build, __file__)

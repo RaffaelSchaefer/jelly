@@ -16,6 +16,7 @@ import {
   SHOWCASE_SIZE,
   stageLayout,
   stageSize,
+  longPlushScale,
   shopItems,
   unlockLabel,
   isColorable,
@@ -252,4 +253,12 @@ describe("stage layout", () => {
     expect(stageLayout(10).scale).toBe(0.3);
     expect(stageLayout(500).scale).toBe(1.5);
   });
+});
+
+it("hält Long Schnörbi ab 88 % gleich breit und lässt kleinen Jellies die Originalgröße", () => {
+  const scale = (size: number) => longPlushScale(stageLayout(size).canvas.height);
+  expect(scale(30)).toBe(1);
+  expect(scale(88)).toBe(1);
+  expect(scale(100)).toBeCloseTo(0.88);
+  expect(scale(150) * 1.5).toBeCloseTo(scale(100));
 });

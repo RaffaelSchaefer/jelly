@@ -64,13 +64,14 @@ def paint(port):
     tails = p.named("Halstuchrot__bandana_tails")
     dots = p.named("Halstuchpunkte")
     band = p.named("Halstuchband")
-    p.shade(0.45)
-    p.tile("fabric", cloth + tails + dots + band, scale=4, opacity=0.5)
+    p.shade(0.58)
+    p.tile("fabric", cloth + tails + dots + band, scale=3.5, opacity=0.62)
 
     p.layer("hem stitches", cloth)
     line = [front(x, y) for x, y in hem_line()]
-    for dash in dashes(line, 0.022, 0.014):
-        p.stroke(cloth[0], dash, tone(1.45), 0.01)
+    p.stroke(cloth[0], line, tone(0.7), 0.021, opacity=65, hardness=30)
+    for dash in dashes(line, 0.026, 0.016):
+        p.stroke(cloth[0], dash, tone(1.58), 0.012)
     p.save()
     return p.publish()
 

@@ -7,12 +7,11 @@
 
 import { describe, expect, it } from "vitest";
 
+import limits from "../art/cosmeticSizes.json";
 import { loadCosmetic } from "./cosmetic.ts";
 import { COSMETIC_PICTURE_DATA } from "./cosmeticPictureData.ts";
-import { loadCosmeticPicture } from "./cosmeticPictures.ts";
+import { decodeDataUrl, loadCosmeticPicture } from "./cosmeticPictures.ts";
 
-/** Höchstens so viele Bytes je Bild, wie `PICTURE_BUDGET` in `scripts/pictures.mjs`. */
-const BUDGET = 40_000;
 const PREFIX = "data:image/webp;base64,";
 
 describe("Bilder der Cosmetics", () => {
@@ -26,9 +25,17 @@ describe("Bilder der Cosmetics", () => {
     }
   });
 
-  it.each(Object.entries(COSMETIC_PICTURE_DATA))("%s bleibt im Budget", (_key, url) => {
+  it.each(Object.entries(COSMETIC_PICTURE_DATA))("%s bleibt im Budget", (key, url) => {
     expect(url.startsWith(PREFIX)).toBe(true);
-    expect(((url.length - PREFIX.length) * 3) / 4).toBeLessThanOrEqual(BUDGET);
+    const large = limits.large.includes(key);
+    const bytes = decodeDataUrl(url);
+    expect(bytes.byteLength).toBeLessThanOrEqual(large ? limits.largeBytes : limits.defaultBytes);
+    // Die WebPs mit verlustbehafteter Kompression tragen Breite und Höhe im VP8-Bildkopf.
+    const header = new DataView(bytes);
+    expect(String.fromCharCode(...new Uint8Array(bytes, 12, 4))).toBe("VP8 ");
+    for (const offset of [26, 28]) {
+      expect(header.getUint16(offset, true) & 0x3fff).toBe(large ? 1024 : 512);
+    }
   });
 
   it("lädt außerhalb des Browsers kein Bild", async () => {

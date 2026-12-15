@@ -22,7 +22,10 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import generator  # noqa: E402
-from shapes import closed_sweep, from_blender, merge, outward, polygon_sd, problems, puff, ray_outline, sd_ellipsoid, smooth_union  # noqa: E402
+from shapes import (  # noqa: E402
+    closed_sweep, from_blender, merge, outward, polygon_sd, problems, puff, ray_outline,
+    sd_ellipsoid, sdf_gradient, smooth_union, to_blender, unit_rows,
+)
 
 # The outline seen from the front: the top half of an ellipse (half sizes `a` and `b` round
 # `centre`) with straight sides down to the tip, rounded by `round`. Taller than wide like a kite
@@ -60,11 +63,11 @@ ROOM = 0.05
 # pastel. Red and gold as the crown's, the iron like the nasal helmet's steel. The field takes the
 # wearer's colour.
 SWATCH = {
-    "Schildrot": ("#c81e3a", 0.15, None, 1),
-    "Schildgold": ("#ffb400", 0.3),
-    "Schildeisen": ("#3a4256", 0.3),
+    "Schildrot": ("#bd1d3c", 0.13, 0.36, 1),
+    "Schildgold": ("#f89809", 0.22),
+    "Schildeisen": ("#28334d", 0.22),
     "Schildbuckel": ("#4b556e", 0.3),
-    "Schildniete": ("#c3cbd8", 0.5),
+    "Schildniete": ("#e1decd", 0.28),
 }
 
 
@@ -151,7 +154,17 @@ def implicit_at_hand(collection, name, sdf, grid, mat, budget):
     grip = np.array(GRIP_AT)
     box = {"low": tuple(np.array(grid["low"]) - grip), "high": tuple(np.array(grid["high"]) - grip), "step": grid["step"]}
     obj = generator.add_implicit(collection, name, lambda points: sdf(points + grip), box, mat, budget)
-    return [from_blender(v.co) for v in obj.data.vertices], []
+    vertices = [from_blender(v.co) for v in obj.data.vertices]
+    if sdf is cross_sdf:
+        # Auf der Bemalung folgt der Glanz durchgehend der Wölbung. Sonst ziehen
+        # die Normalen der dünnen Seiten nach dem Ausdünnen dunkle Keile ins Gold.
+        points = np.asarray(vertices) + grip
+        x, y, z = points.T
+        front = z > middle(x, y) + BOARD["half"] + CROSS["lift"] + CROSS["thick"]
+        normals = sdf_gradient(sdf, points)
+        normals[front] = [on_board(px, py, 0)[1] for px, py in zip(x[front], y[front])]
+        obj.data.normals_split_custom_set_from_vertices([to_blender(n) for n in unit_rows(normals)])
+    return vertices, []
 
 
 def hand_problems():
@@ -186,4 +199,5 @@ def build(collection):
     assert not found, found
 
 
-generator.run("kite-shield", "Hände", build, __file__)
+if __name__ == "__main__":
+    generator.run("kite-shield", "Hände", build, __file__)

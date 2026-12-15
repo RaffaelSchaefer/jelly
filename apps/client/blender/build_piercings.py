@@ -34,10 +34,10 @@ EDGE = {"spikes": ((-22, 0.08, 0.034), (-4, 0.105, 0.042), (14, 0.125, 0.048), (
 BITES = {"at": (0.16, 0.41), "point": (0.4, -0.92), "lean": 0.1, "spike": (0.08, 0.027), "lift": 0.006}
 # Rings through the left edge, evenly spaced: angles round the head's centre with (ring radius,
 # tube), centred on the outline so half of each ring hangs outside it.
-RINGS = {"rings": ((164, 0.052, 0.016), (184, 0.052, 0.016), (204, 0.052, 0.016)), "out": 0.0, "bead": 0.022}
+RINGS = {"rings": ((164, 0.06, 0.016), (184, 0.064, 0.016), (204, 0.06, 0.016)), "out": 0.01, "bead": 0.024}
 # The spike's tip radius, how deep its ends round off (a flat foot, not a ball under the cone), its
 # collar (share of the base radius across and deep) and how far up its flank the glint runs.
-SPIKE = {"tip": 0.004, "cap": 0.007, "collar": (1.2, 0.3), "glint": (0.15, 0.6), "glint_angle": 40}
+SPIKE = {"tip": 0.004, "cap": 0.007, "collar": (1.2, 0.3), "glint": (0.2, 0.56), "glint_angle": 37}
 # White glints up and to the left on each ball: (share of the radius across, up) and their size.
 GLINT = {"offset": (-0.35, 0.35), "size": 0.36, "half": 0.003}
 
@@ -45,8 +45,8 @@ GLINT = {"offset": (-0.35, 0.35), "size": 0.36, "half": 0.003}
 # that reads as metal next to the white glints, the collars a darker steel so each spike stands on
 # its own base.
 SWATCH = {
-    "Piercingsilber": ("#7d8799", 0.5),
-    "Piercingstahl": ("#4a5163", 0.4),
+    "Piercingsilber": ("#899db9", 0.36),
+    "Piercingstahl": ("#323953", 0.23),
     "Piercingglanz": ("#ffffff", 1.0),
 }
 
@@ -143,6 +143,13 @@ def ring_meshes():
         at = centre + Vector((0, -radius, 0.004))
         beads.append(outward(blob(at, FRONT, (0, 1, 0), (RINGS["bead"],) * 3, ring=12, stacks=6)))
         glints.append(ball_glint(at, RINGS["bead"]))
+        # Kurzer Lichtbogen links oben, dem Ring folgend. Die Enden verjüngen sich.
+        arc = []
+        for i in range(7):
+            t = math.radians(100 + 8 * i)
+            p = centre + Vector((radius * math.cos(t), radius * math.sin(t), tube))
+            arc.append((p, 0.002 + 0.004 * math.sin(i * math.pi / 6), 0.002))
+        glints.append(outward(sweep(arc, ring_size=6, cap_rings=2, up=FRONT)))
     return rings, beads, glints
 
 
@@ -165,4 +172,5 @@ def build(collection):
     generator.add_mesh(collection, "piercing_glints", merge(glints), mat("Piercingglanz"))
 
 
-generator.run("piercings", "Gesicht", build, __file__)
+if __name__ == "__main__":
+    generator.run("piercings", "Gesicht", build, __file__)

@@ -82,7 +82,7 @@ def paint(port):
     p.shade(0.45)
 
     # Wood under the paint: the grain runs down the shield. Greys only, the board is tinted.
-    p.tile("wood", [board], scale=2.2, opacity=0.5)
+    p.tile("wood", [board], scale=1.8, opacity=0.36)
 
     # A darker border set off inside the rim, all the way round.
     p.layer("border", [board])
@@ -91,7 +91,7 @@ def paint(port):
     # The cross: a darker line inside its edge, like a painted band.
     p.layer("cross edge", [cross])
     for run in cross_edge(0.016):
-        p.stroke(cross, [front(x, y, 0.06) for x, y in run], tone(0.78), 0.012)
+        p.stroke(cross, [front(x, y, 0.06) for x, y in run], tone(0.52), 0.018)
 
     # The iron rim catches a light line along its crest, the boss a light ring round its foot.
     p.layer("rim crest", [rim])

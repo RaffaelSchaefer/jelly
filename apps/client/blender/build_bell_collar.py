@@ -15,12 +15,13 @@ import os
 import sys
 
 import numpy as np
+import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import generator  # noqa: E402
-from shapes import catmull, dome, merge, outward, skin, smooth_union, surface_nets, surface_z, sweep  # noqa: E402
+from shapes import catmull, dome, from_blender, merge, outward, skin, smooth_union, surface_z, sweep  # noqa: E402
 
 # The chin in the camera's view: a wide circle (centre y, radius) through the crease where head and
 # body meet (y 0.075 at x 0), further out the head's own outline. Collar and bell stop `lift` above.
@@ -32,7 +33,7 @@ CHIN = {"crease": (1.143, 1.068), "head": (0.66, 0.62), "lift": 0.012}
 LOBE = {"centre": (0.3, 0.065), "size": (0.18, 0.135), "middle": -0.04, "from": -125}
 # The pillow: cross-sections from end to end, points round each, how far it puffs out of the neck
 # per |x| (it rounds off towards the ends at `round` times its half width) and its lift.
-COLLAR = {"sections": 64, "ring": 14, "puff": [(0.0, 0.035), (0.2, 0.06), (0.45, 0.05)], "round": 0.9, "lift": 0.006}
+COLLAR = {"sections": 64, "ring": 14, "puff": [(0.0, 0.028), (0.17, 0.036), (0.285, 0.073), (0.45, 0.05)], "round": 0.9, "lift": 0.006}
 # The collar lies on a smooth neck instead of the pet's steep sides: its front depth `z` at height
 # `y`, deeper by `curve`·(height - y)² above and below, round in x with half width `half`.
 NECK = {"z": 0.455, "y": 0.07, "curve": 6.0, "half": 0.56}
@@ -40,10 +41,10 @@ NECK = {"z": 0.455, "y": 0.07, "curve": 6.0, "half": 0.56}
 # The bell: radius, how far its centre sits below the chin and how far it stands out of the body
 # (shares of the radius), the softness of its cut, how much higher than the collar's top edge it is
 # cut (the soft cut rounds it down to meet that edge) and the grid that meshes it.
-BELL = {"r": 0.21, "below": 0.3, "out": 0.55, "soft": 0.05, "tuck": 0.022, "step": 0.005, "verts": 1000}
+BELL = {"r": 0.21, "below": 0.3, "out": 0.55, "soft": 0.05, "tuck": 0.022, "step": 0.005, "verts": 1050}
 # The keyhole in shares of the bell's radius: the oval hole's centre and half sizes in the camera's
 # view, the slit's half width, and where the slit runs (degrees from the bell's front, downwards).
-KEYHOLE = {"hole": (0.0, -0.36), "size": (0.25, 0.17), "slit": 0.1, "from": 24, "to": 93}
+KEYHOLE = {"hole": (0.0, -0.36), "size": (0.267, 0.195), "slit": 0.095, "from": 24, "to": 93}
 # Thickness and lift of the keyhole above the bell, in pet units; the slit sinks towards the bottom
 # so it does not bump the bell's outline.
 KEYHOLE_DEPTH = {"half": 0.007, "lift": 0.004, "bottom_lift": -0.007}
@@ -52,7 +53,7 @@ KEYHOLE_DEPTH = {"half": 0.007, "lift": 0.004, "bottom_lift": -0.007}
 # pastel (a red #d81f2a turns light salmon), so this pink ends up bubblegum and the gold butter yellow.
 # The keyhole stays near ink, as in the line art.
 SWATCH = {
-    "Glöckchenrosa": ("#dc3a78", 0.4, 0.4, 1),
+    "Glöckchenrosa": ("#dc3a78", 0.25, 0.74, 1),
     "Glöckchengold": ("#eea412", 0.5, None),
     "Glöckchenschlitz": ("#33100d", 0.1, None),
 }
@@ -63,6 +64,9 @@ OUTLINE = 0.035
 
 
 def mat(name):
+    # Gold und Öffnung gehören auch zum Glöckchen des Kätzchens.
+    if name != "Glöckchenrosa" and name in bpy.data.materials:
+        return bpy.data.materials[name]
     return generator.material(name, *SWATCH[name])
 
 
@@ -164,8 +168,8 @@ def bell_centre():
     return Vector((0, y, surface_z(0, y) + BELL["out"] * r))
 
 
-def bell_mesh(centre):
-    """A ball cut by the chin with a soft edge, meshed on a fine grid; Decimate thins it later."""
+def bell_shape(centre):
+    """Die abgeschnittene Kugel liefert auch die Normalen nach der Vereinfachung."""
     b, c = BELL, np.asarray(centre)
 
     def sdf(points):
@@ -173,7 +177,7 @@ def bell_mesh(centre):
         return -smooth_union(-ball, -sd_below_chin(points, CHIN["lift"] + b["tuck"]), b["soft"])
 
     reach = b["r"] + 2 * b["step"]
-    return surface_nets(sdf, c - reach, c + reach, b["step"])
+    return sdf, {"low": c - reach, "high": c + reach, "step": b["step"]}
 
 
 def on_bell(centre, u, v, lift):
@@ -222,13 +226,14 @@ def check(meshes):
 def build(collection):
     """Collar, bell and keyhole."""
     centre = bell_centre()
-    meshes = {"collar": collar_mesh(), "bell": outward(bell_mesh(centre)), "keyhole": keyhole_mesh(centre)}
-    check(meshes)
-    swatches = {"collar": "Glöckchenrosa", "bell": "Glöckchengold", "keyhole": "Glöckchenschlitz"}
+    sdf, grid = bell_shape(centre)
+    bell = generator.add_implicit(collection, "bell_collar_bell", sdf, grid, mat("Glöckchengold"), BELL["verts"])
+    meshes = {"collar": collar_mesh(), "keyhole": keyhole_mesh(centre)}
+    check({**meshes, "bell": ([from_blender(v.co) for v in bell.data.vertices], [])})
+    swatches = {"collar": "Glöckchenrosa", "keyhole": "Glöckchenschlitz"}
     for part, mesh_data in meshes.items():
-        obj = generator.add_mesh(collection, f"bell_collar_{part}", mesh_data, mat(swatches[part]))
-        if part == "bell":
-            obj.modifiers.new("Vereinfachen", "DECIMATE").ratio = min(1.0, BELL["verts"] / len(mesh_data[0]))
+        generator.add_mesh(collection, f"bell_collar_{part}", mesh_data, mat(swatches[part]))
 
 
-generator.run("bell-collar", "Körper", build, __file__)
+if __name__ == "__main__":
+    generator.run("bell-collar", "Körper", build, __file__)

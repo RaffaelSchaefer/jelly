@@ -15,14 +15,14 @@ from paintkit import Painter, tone
 UPPER_END = (1.08, 0.49, 0.3)
 LOWER_END = (0.94, -0.025, 0.125)
 ROOT = (0.64, 0.07)
-# Front of the patch lies at z 0.08..0.114: points a little in front snap onto it.
+# Dicht vor der gewölbten Fläche bleiben, damit die Projektion auch die Außenkante trifft.
 FRONT = 0.2
 # The veins of the upper lobe end at these angles (degrees round its end's centre), `REACH` out.
 UPPER_VEINS = [118, 70, 22]
 REACH = 0.195
 # The margin vein runs round the upper lobe between these angles, `REACH` out.
 MARGIN = (165, -40)
-VEIN = tone(0.5)
+VEIN = tone(0.46)
 
 
 def at(x, y, side):
@@ -46,7 +46,8 @@ def paint(port):
     p = Painter("fairy-wings", port)
     wing = p.named("Feenflügellila")[0]
     panel = p.named("Feenflügelhell")[0]
-    p.shade(0.35)
+    p.tile("fabric", [panel], scale=4.0, opacity=0.44)
+    p.shade(0.51)
 
     cx, cy, _ = UPPER_END
     lx, ly, _ = LOWER_END
@@ -64,7 +65,10 @@ def paint(port):
         for angle in UPPER_VEINS:
             a = math.radians(angle)
             end = (cx + REACH * math.cos(a), cy + REACH * math.sin(a))
-            p.stroke(panel, vein((0.72, 0.14), end, 0.035 * (1 if angle > 60 else -1), side), VEIN, 0.016)
+            line = vein((0.72, 0.14), end, 0.035 * (1 if angle > 60 else -1), side)
+            p.stroke(panel, line[:5], VEIN, 0.021)
+            p.stroke(panel, line[4:8], VEIN, 0.015)
+            p.stroke(panel, line[7:], VEIN, 0.01)
         arc = [math.radians(MARGIN[0] + (MARGIN[1] - MARGIN[0]) * k / 40) for k in range(41)]
         p.stroke(panel, [at(cx + REACH * math.cos(a), cy + REACH * math.sin(a), side) for a in arc], VEIN, 0.014)
         p.stroke(panel, vein((0.7, 0.05), (lx + 0.04, ly + 0.003), 0.012, side), VEIN, 0.014)

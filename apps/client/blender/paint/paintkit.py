@@ -1,4 +1,4 @@
-"""Paints the picture of one cosmetic onto its model in TextureCraft, over its control channel.
+"""Paints the picture of one cosmetic onto its model in TextureCraft via CLI (port 0) or its control channel.
 
     from paintkit import Painter, tone
     p = Painter("mini-backpack", port=7901)   # opens paint/mini-backpack/mini-backpack.glb, all neutral
@@ -17,14 +17,16 @@ Points are in the cosmetic's own frame, the numbers of its generator (Three.js: 
 the camera). A point a little off the surface snaps to its closest point. Widths are in the same
 units. Parts are the meshes, named `<material>__<object>` (see `<id>.json`).
 
-Start a window of your own first, and stop it by its PID only:
+For a positive port, first start a window of your own and stop it by its PID only:
     /Applications/TextureCraft.app/Contents/MacOS/TextureCraft --control <port> --empty
 """
-import json, math, os, socket, struct, subprocess, tempfile, time
+import json, math, os, socket, struct, tempfile, time
+
+from craft_cli import Craft
+from publish import publish
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ART = os.path.normpath(os.path.join(HERE, "..", "..", "..", "..", "packages", "jelly-scene", "art", "cosmetics"))
-MAGICK = "/opt/homebrew/bin/magick"
 PRESET = {"name": "Jelly base color", "maps": [{"bit_depth": 8, "format": "Png", "file": "$textureSet_basecolor",
           "channels": [[c, {"Channel": {"channel": "BaseColor", "component": i}}] for i, c in enumerate("RGB")]}]}
 # Brush size 100 paints a line this wide in UV space (measured, see `calibrate`).
@@ -124,9 +126,34 @@ def closest_on_triangle(p, a, b, c):
     return (u, v, w), dot(sub(p, q), sub(p, q))
 
 
+def bounds_tree(points, faces):
+    """Für die vielen Pinselstriche die Dreiecke einmal entlang der längsten Achse teilen."""
+    def node(indices):
+        vertices = [points[v] for i in indices for v in faces[i]]
+        box = [(min(axis), max(axis)) for axis in zip(*vertices)]
+        if len(indices) <= 12:
+            return box, indices, ()
+        axis = max(range(3), key=lambda i: box[i][1] - box[i][0])
+        indices.sort(key=lambda i: sum(points[v][axis] for v in faces[i]))
+        mid = len(indices) // 2
+        return box, (), (node(indices[:mid]), node(indices[mid:]))
+    return node(list(range(len(faces))))
+
+
+def nearby(node, point, limit):
+    """Zuerst den näheren Ast prüfen. Entfernte Kästen können den besten Treffer nie schlagen."""
+    def distance(child):
+        return sum(max(lo - x, x - hi, 0) ** 2 for x, (lo, hi) in zip(point, child[0]))
+    yield from node[1]
+    for child in sorted(node[2], key=distance):
+        if distance(child) <= limit() + 1e-14:
+            yield from nearby(child, point, limit)
+
+
 class Painter:
-    def __init__(self, name, port, resolution=1024):
-        self.name, self.s = name, Session(port)
+    def __init__(self, name, port, resolution=2048):
+        self.name = name
+        self.s = Session(port) if port else Craft("TextureCraft")
         self.folder = os.path.join(HERE, name)
         self.parts = read_glb(os.path.join(self.folder, f"{name}.glb"))
         self.info = json.load(open(os.path.join(self.folder, f"{name}.json"), encoding="utf-8"))
@@ -135,6 +162,7 @@ class Painter:
         assert not missing, f"parts missing in TextureCraft: {sorted(missing)[:5]}"
         self.s.run("tool.brush", {"hardness": 100, "flow": 100, "opacity": 100, "spacing": 5, "jitterSize": 0, "jitterAngle": 0, "jitterFlow": 0, "jitterPosition": 0})
         self.paint_layer = self.pen = None
+        self.indices = {}
         self.density = self.measure()
         self.fill("neutral", NEUTRAL)
 
@@ -223,11 +251,14 @@ class Painter:
     def uv(self, part, point):
         """The UV of the surface point of `part` closest to `point`."""
         mesh, best = self.parts[part], None
-        for i, j, k in mesh["triangles"]:
+        if part not in self.indices:
+            self.indices[part] = bounds_tree(mesh["positions"], mesh["triangles"])
+        for index in nearby(self.indices[part], point, lambda: best[0] if best else math.inf):
+            i, j, k = mesh["triangles"][index]
             weights, distance = closest_on_triangle(point, mesh["positions"][i], mesh["positions"][j], mesh["positions"][k])
-            if best is None or distance < best[0]:
-                best = (distance, weights, (i, j, k))
-        _, (u, v, w), (i, j, k) = best
+            if best is None or (distance, index) < best[:2]:
+                best = (distance, index, weights, (i, j, k))
+        _, _, (u, v, w), (i, j, k) = best
         a, b, c = mesh["uvs"][i], mesh["uvs"][j], mesh["uvs"][k]
         return [u * a[0] + v * b[0] + w * c[0], u * a[1] + v * b[1] + w * c[1]]
 
@@ -286,19 +317,13 @@ class Painter:
         files = self.s.run("file.exportTextures", {"dir": folder, "preset": PRESET, "format": "png", "padding": "infinite"})["files"]
         return files[0]
 
-    def publish(self, size=512, budget=40_000):
-        """Exports and writes the WebP the app bundles, at the best quality that stays within `budget`
-        bytes (the pictures lie in the pet's main chunk; fine patterns cost most). Returns its path;
-        `pnpm pictures` in packages/jelly-scene then writes the data module."""
+    def publish(self, size=None, budget=None):
+        """Schreibt das WebP fürs Bundle und beendet die eigene CLI-Sitzung."""
         os.makedirs(ART, exist_ok=True)
-        source, target = self.export(), os.path.join(ART, f"{self.name}.webp")
-        for quality in (82, 74, 66, 58, 50, 40):
-            subprocess.run([MAGICK, source, "-alpha", "off", "-resize", f"{size}x{size}", "-quality", str(quality), "-define", "webp:use-sharp-yuv=true", target], check=True)
-            if os.path.getsize(target) <= budget:
-                break
-        over = " OVER BUDGET: calm the pattern (larger scale, lower opacity)" if os.path.getsize(target) > budget else ""
-        print(f"{self.name}: {os.path.getsize(target)} bytes at quality {quality}{over}")
-        return target
+        source = self.export()
+        if isinstance(self.s, Craft):
+            self.s.close()
+        return publish(source, os.path.join(ART, f"{self.name}.webp"), size, budget)
 
     def save(self):
         self.s.run("file.saveAs", {"path": os.path.join(self.folder, f"{self.name}.tcraft")})

@@ -28,7 +28,7 @@ import type { StageMove, StagePlayer, StageStack } from "./types.ts";
 import type { FloorPoint, ScenePoint } from "./world.ts";
 
 import { addCongaPose } from "./congaLines.ts";
-import { findEmote, findMotionPose } from "./effects.ts";
+import { findEmote, findMotionPose, visibleAura } from "./effects.ts";
 import {
   createWearer,
   followHands,
@@ -381,6 +381,7 @@ function updateJelly(cast: JellyCast, shown: StageJelly, frame: JellyFrame): voi
   animateJelly(shown.jelly, shown.motion, {
     time: frame.time + shown.timeOffset,
     rawDelta: frame.seconds,
+    aura: visibleAura(dressed.equipped.aura?.key, frame.effects, playerId, frame.now),
     pulse: shown.pulse,
     reducedMotion: frame.reducedMotion,
     holding: visiting || holdsModel(dressed),

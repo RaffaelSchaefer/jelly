@@ -20,10 +20,11 @@ void main() {
   float distance = reach * POOL_RADIUS;
   float yard = 0.42 * (1.0 - smoothstep(0.0, 1.0, reach));
   float glow = 1.0 - smoothstep(0.0, RIM_RADIUS * 1.25, distance);
-  float rim = softLine(distance, RIM_RADIUS, 0.13);
+  float rim = softLine(distance, RIM_RADIUS, 0.095);
+  float border = softLine(distance, RIM_RADIUS + 0.21, 0.065);
   float wave = fract(uTime * RIPPLE_RATE);
   float ripple = softLine(distance, RIM_RADIUS + wave * 1.6, 0.13) * (1.0 - wave);
-  float light = min(1.0, 0.95 * glow + 0.9 * rim + 0.6 * ripple);
+  float light = min(1.0, 0.95 * glow + 0.9 * rim + 0.42 * border + 0.5 * ripple);
   vec3 lit = mix(uEdge, uCore, max(glow, rim));
   gl_FragColor = vec4(mix(uYard, lit, light), max(yard, light) * uPresence);
   #include <colorspace_fragment>

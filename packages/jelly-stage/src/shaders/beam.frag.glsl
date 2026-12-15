@@ -24,6 +24,11 @@ void main() {
     float fade = pow(max(0.0, 1.0 - vHeight), 0.85) * (1.0 - smoothstep(0.6, 1.0, vHeight));
     alpha = alpha * bands * fade + 0.6 * dust * fade * fade;
     color = mix(color, uCore, dust);
+  #else
+    // A band of saturated light separates the pale center from the rest of the crowd.
+    float ring = 1.0 - smoothstep(0.0, 0.105, abs(facing - 0.78));
+    color = mix(uEdge, mix(uCore, vec3(1.0), 0.42), smoothstep(0.75, 0.96, facing));
+    alpha += ring * 0.21;
   #endif
   gl_FragColor = vec4(color, min(1.0, alpha) * uPresence);
   #include <colorspace_fragment>

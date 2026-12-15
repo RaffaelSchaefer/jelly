@@ -19,6 +19,7 @@ import math
 import os
 import sys
 
+import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -76,8 +77,8 @@ FEET = {"offset": (0.115, -0.11, 0.07), "splay": 20, "size": (0.112, 0.092, 0.06
 # heights round the body (degrees from the front), sizes, rolls and colours; the cycles differ in
 # length, so the pattern looks scattered rather than in rows.
 HEARTS = {
-    "count": 13, "from": 0.62, "before_end": 0.3, "around": (30, -24, 6, -36, 20), "size": (0.078, 0.064, 0.07),
-    "roll": (-18, 14, -8, 22), "colours": ("Herzlila", "Herzmint", "Herzgelb"), "half": 0.009, "lift": 0.01, "ring": 16,
+    "count": 13, "from": 0.62, "before_end": 0.3, "around": (30, -24, 6, -36, 20), "size": (0.083, 0.069, 0.076),
+    "roll": (-18, 14, -8, 22), "colours": ("Herzlila", "Herzmint", "Herzgelb"), "half": 0.014, "lift": 0.008, "ring": 20,
 }
 
 # name -> (hex, glow, fluff, tint). Deeper than they show: the app lightens every colour towards pastel.
@@ -98,6 +99,11 @@ SWATCH = {
 
 
 def mat(name):
+    # Die Gesichtsmaske bestimmt diese gemeinsamen Farben.
+    if name in {"Maskengold", "Schnabelunten", "Schnabeloben", "Buschcreme", "Bäckchen"}:
+        existing = bpy.data.materials.get(name)
+        if existing:
+            return existing
     return generator.material(name, *SWATCH[name])
 
 
@@ -120,7 +126,10 @@ def radius_at(s, total):
     """The half thickness `s` along the spine: the head's ball blends into the body."""
     head = math.sqrt(max(HEAD_R**2 - s**2, 0.0))
     tail = 1 - TAIL["thin"] * smoothstep((s / total - TAIL["from"]) / (1 - TAIL["from"]))
-    return smooth_max(head, BODY_R * tail, NECK)
+    # Hinter den Pfoten wird der Plüsch zusammengedrückt. Auch die Herzen folgen der Delle.
+    x = along(s)[0].x
+    squeeze = 0.036 * math.exp(-((abs(x) - 0.92) / 0.125) ** 2)
+    return smooth_max(head, BODY_R * tail, NECK) - squeeze
 
 
 @functools.lru_cache(maxsize=None)
@@ -332,4 +341,5 @@ def build(collection):
     generator.add_mesh(collection, "long_schnoerbi_rosy", rosy, mat("Bäckchen"))
 
 
-generator.run("long-schnoerbi", "Hände", build, __file__)
+if __name__ == "__main__":
+    generator.run("long-schnoerbi", "Hände", build, __file__)

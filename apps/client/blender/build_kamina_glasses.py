@@ -1,10 +1,10 @@
 """Builds `kamina-glasses`: pointed shades whose halves sweep up and out past the head like wings,
-after Kamina's. One flat lens plate with a round rim, like the acrylic of the real ones: a V dips
+after Kamina's. One slightly curved lens plate with a round rim, like the acrylic of the real ones: a V dips
 above the bridge and a notch below it leaves the mouth free. The lens is tinted glass, the eyes
 show through it. White glints cross each half.
 
 The plate is an implicit surface like the bat wings: its outline's signed distance with a round rim
-and a flat front, meshed by surface nets and thinned by Decimate. The glints are flat sheets just in
+meshed by surface nets, bent and thinned by Decimate. The glints are single-sided sheets just in
 front of it. The lens takes the wearer's colour, the glints stay white.
 
     blender blender/cosmetics.blend --background --python blender/build_kamina_glasses.py -- [--save] [--export]
@@ -30,11 +30,11 @@ from shapes import merge, outward, polygon_sd, ray_outline, surface_nets  # noqa
 TOP, TIP, OUTER, NOSE, BRIDGE = (0.0, 0.76), (0.9, 1.2), (0.4, 0.48), (0.15, 0.56), (0.0, 0.62)
 CORNERS = [TOP, TIP, OUTER, NOSE, BRIDGE, *((-x, y) for x, y in (NOSE, OUTER, TIP))]
 # How round the corners are: the tips stay pointed, but the ink edge runs round them unbroken.
-ROUND = 0.012
+ROUND = 0.016
 # The plate's centre plane, in front of the face and the eyes on it.
 Z = 0.8
 # Half the plate's thickness and the width over which the rim rounds up to it.
-RIM = (0.022, 0.022)
+RIM = (0.022, 0.028)
 # Surface nets: the box round the plate and its grid step; Decimate thins it to its budget. Its
 # symmetry option tears holes into the flat plate, so it stays off.
 GRID = {"low": (-0.96, 0.44, Z - 0.04), "high": (0.96, 1.24, Z + 0.04), "step": 0.008}
@@ -45,13 +45,12 @@ BUDGET = 2400
 GLINTS = [{"at": (0.5, 0.84), "angle": 125, "half": 0.034}, {"at": (0.6, 0.91), "angle": 125, "half": 0.013}]
 # A glint is a sheet `lift` in front of the lens, without back or edge: the app draws the outline
 # after the glass, and the edge of a solid glint would stand in front of the lens and get inked.
-GLINT = {"inset": 0.035, "points": 40, "lift": 0.003}
+GLINT = {"inset": 0.044, "points": 40, "lift": 0.005}
 
 # name -> (hex, glow, fluff, tint, glass). Deeper than it shows: the app lightens every colour
-# towards pastel, and the lens lights up from its lower edge. A third of what lies behind it shows
-# through the lens.
+# towards pastel, and the lens lights up from its lower edge. The eyes remain visible through it.
 SWATCH = {
-    "Kaminarot": ("#d42c14", 0.3, None, 1.0, 0.35),
+    "Kaminarot": ("#da2715", 0.24, None, 1.0, 0.42),
     "Kaminaglanz": ("#ffffff", 1.0, None, None, None),
 }
 
@@ -95,12 +94,19 @@ def glint_mesh(at, angle, half):
     return verts, [(0, 1 + i, 1 + (i + 1) % count) for i in range(count)]
 
 
+def curve(mesh):
+    """Scheibe und Reflexe wölben sich gemeinsam leicht um die Schläfen."""
+    verts, faces = mesh
+    return [(x, y, z - 0.12 * x * x) for x, y, z in verts], faces
+
+
 def build(collection):
     """The lens in the wearer's colour and the white glints."""
-    lens = generator.add_mesh(collection, "kamina_lens", outward(surface_nets(lens_sdf, GRID["low"], GRID["high"], GRID["step"])), mat("Kaminarot"))
+    lens = generator.add_mesh(collection, "kamina_lens", curve(outward(surface_nets(lens_sdf, GRID["low"], GRID["high"], GRID["step"]))), mat("Kaminarot"))
     thin = lens.modifiers.new("Vereinfachen", "DECIMATE")
     thin.ratio = min(1.0, BUDGET / len(lens.data.vertices))
-    generator.add_mesh(collection, "kamina_glints", merge([glint_mesh(**glint) for glint in GLINTS]), mat("Kaminaglanz"), mirror=True)
+    generator.add_mesh(collection, "kamina_glints", curve(merge([glint_mesh(**glint) for glint in GLINTS])), mat("Kaminaglanz"), mirror=True)
 
 
-generator.run("kamina-glasses", "Gesicht", build, __file__)
+if __name__ == "__main__":
+    generator.run("kamina-glasses", "Gesicht", build, __file__)

@@ -177,6 +177,7 @@ function PetVisual({
         <Suspense fallback={WAKING_UP}>
           {started ? (
             <PetScene
+              fitToWindow
               feeding={session}
               color={me.color}
               pulse={game.pulse}

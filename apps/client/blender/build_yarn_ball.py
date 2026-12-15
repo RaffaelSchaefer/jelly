@@ -35,16 +35,16 @@ RADIUS = 0.3
 # that far round, its ends and their ink lie inside the ball's outline.
 AXES = [(0.35, 1.0, 0.25), (1.0, -0.3, 0.35), (-0.55, 0.45, 0.7)]
 ROWS = (-0.54, -0.18, 0.18, 0.54)
-WIND = {"strands": 3, "gap": 0.076, "radius": 0.0115, "lift": 0.012, "layer": 0.011, "points": 34, "ring": 5, "back": -0.62}
+WIND = {"strands": 3, "gap": 0.085, "radius": 0.014, "lift": 0.01, "layer": 0.016, "points": 32, "ring": 6, "back": -0.62}
 # The loose end: from the ball's lower right down and out, curling at its end. Points (x, y, z)
 # and the thread's radius.
-THREAD = {"points": [(0.2, -0.66, 1.12), (0.36, -0.78, 1.1), (0.5, -0.74, 1.06), (0.5, -0.64, 1.04), (0.43, -0.62, 1.03)], "radius": 0.02}
+THREAD = {"points": [(0.2, -0.66, 1.12), (0.36, -0.78, 1.1), (0.5, -0.74, 1.06), (0.5, -0.64, 1.04), (0.43, -0.62, 1.03)], "radius": 0.023}
 
 # name -> (hex, glow, fluff, tint). Wool. The windings take the wearer's colour, the ball under
 # them a darker shade of it, so the bands stand out.
 SWATCH = {
-    "Wollknäuel": ("#b8356b", 0.4, 0.5, 0.72),
-    "Wollfaden": ("#e8508f", 0.5, 0.5, 1.0),
+    "Wollknäuel": ("#ab2e61", 0.23, 0.79, 0.57),
+    "Wollfaden": ("#eb528d", 0.35, 0.78, 1.0),
 }
 
 
@@ -59,13 +59,15 @@ def strand(axis, share, lift):
     circle = [centre + (side * math.cos(a) + axis.cross(side) * math.sin(a)) * radius for a in (2 * math.pi * k / count for k in range(count))]
     seen = [p.z - CENTRE.z > WIND["back"] * RADIUS for p in circle]
     r = WIND["radius"]
+    # Die Bänder liegen flach am Knäuel. An den Kreuzungen trennt die Fadenhöhe die Lagen.
+    depth = r * 0.72
     if all(seen):
-        return outward(closed_sweep(circle, r, r, ring_size=WIND["ring"], up=axis))
+        return outward(closed_sweep(circle, depth, r, ring_size=WIND["ring"], up=axis))
     # Start right after a hidden point, so the seen arc runs in one piece.
     start = next(k for k in range(count) if not seen[k - 1] and seen[k])
     arc = [k % count for k in range(start - 1, start + count) if seen[k % count] or seen[(k - 1) % count] or seen[(k + 1) % count]]
     arc = arc[: next(i for i in range(1, len(arc)) if not seen[arc[i]]) + 1]
-    return outward(sweep([(circle[k], r, r) for k in arc], ring_size=WIND["ring"], cap_rings=2, up=axis))
+    return outward(sweep([(circle[k], depth, r) for k in arc], ring_size=WIND["ring"], cap_rings=2, up=axis))
 
 
 def windings():
@@ -96,4 +98,5 @@ def build(collection):
     assert not found, found
 
 
-generator.run("yarn-ball", "Hände", build, __file__)
+if __name__ == "__main__":
+    generator.run("yarn-ball", "Hände", build, __file__)

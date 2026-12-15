@@ -96,3 +96,12 @@ export function stageLayout(size: number) {
 export function stageSize(size: number, showcase: boolean) {
   return showcase ? Math.max(size, SHOWCASE_SIZE) : size;
 }
+
+/**
+ * Long Schnörbi reicht bei 100 % mit seiner Kontur schon bis an den Fensterrand. Bei 88 % bleiben
+ * beim Winken noch Platz für die Neigung und den Versatz des Griffs. Die Höhe ist die des
+ * sichtbaren Kastens ohne Überstand.
+ */
+export function longPlushScale(height: number) {
+  return Math.min(1, (BASE.canvas.height * 0.88) / Math.max(1, height));
+}

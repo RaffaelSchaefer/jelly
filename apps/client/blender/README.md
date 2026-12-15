@@ -92,9 +92,34 @@ blender blender/cosmetics.blend --background --python blender/setup_cosmetics.py
 Then commit `packages/jelly-scene/src/cosmetics/<id>.glb` (and `cosmetics.blend`, so others can carry
 on).
 
+## Rebuild the collection
+
+Run these commands from `apps/client` on macOS with Blender, Python 3, ImageMagick 7 and the
+four Craft apps installed in `/Applications`. Start with the tracked `cosmetics.blend`, which
+contains the hand-modelled meshes. The setup command above creates an empty template.
+
+```bash
+blender --background --disable-autoexec blender/cosmetics.blend --python-exit-code 1 \
+  --python blender/refine_collection.py -- --export
+python3 -B blender/paint/tiles/finish_tiles.py
+for script in blender/paint/paint_*.py; do python3 -B "$script" 0 || break; done
+pnpm --dir ../../packages/jelly-scene pictures
+pnpm --dir ../../packages/jelly-scene pictures --check
+```
+
+With `--save` before `--export`, Blender also updates the source file. The script rebuilds the
+scarf and the generated parts listed in `refine_body.py` and `refine_hands.py`. It keeps the other
+meshes in the file. The head finishes mark each edited mesh with `jelly_head_finish` so they only
+deform it once. When changing a generated head piece, run its own build script first. The generator
+applies the finish to the new mesh. The shop wizard has a separate export.
+
+MaterialCraft generates the yarn tile and VectorCraft rasterizes the cushion pattern. For one
+model, run only its paint script, e.g. `python3 -B blender/paint/paint_beanie.py 0`, then update
+the picture module. Restart the Vite preview after exporting GLBs so it picks up their new UVs.
+
 ## Paint a cosmetic
 
-A cosmetic can carry one painted picture, 512 px, that multiplies the colour of each of its materials:
+A cosmetic can carry one painted picture, 512 or 1024 px, that multiplies the colour of each of its materials:
 mid grey (linear 0.5, `#bcbcbc`) keeps the colour, darker and lighter tones draw seams, weave, grain or
 markings into it. So a tinted material stays tinted, and from far away, where the picture blurs, the
 cosmetic looks as it did without one. Neon parts ignore it.
@@ -104,19 +129,15 @@ cosmetic looks as it did without one. Neon parts ignore it.
    UVs quantized so the file hardly grows, and writes `paint/<id>/<id>.glb` and `<id>.json` for
    TextureCraft: every mesh a part `<material>__<object>`. A cosmetic outside `TEXTURED` is exported
    without UVs. Change a shape and its picture must be painted again: rerun its paint script and look.
-2. Start a TextureCraft window with a control port
-   (`/Applications/TextureCraft.app/Contents/MacOS/TextureCraft --control 7901 --empty`; there is no CLI)
-   and write `paint/paint_<id>.py` with `paint/paintkit.py`: fills and tiles per part, soft baked
-   shade, lines and shapes through 3D points on the surface, never through fixed UV numbers.
-   `paint_mini_backpack.py` is the smallest example. The tiles (`paint/tiles/knit.png`, `fabric.png`,
-   `wood.png`) come from MaterialCraft: `MC_PORT=<port> python3 paint/tiles/run_mc.py knit fabric wood`.
-   Screenshots out of TextureCraft do not work while its window is covered; look at the result on the
-   model instead.
-3. `python3 paint/paint_<id>.py <port>` writes `packages/jelly-scene/art/cosmetics/<id>.webp` (at most
-   40 KB), then `pnpm pictures` in `packages/jelly-scene` writes `src/cosmeticPictureData.ts`: the
-   pictures lie in the bundle as data URLs and are decoded from their bytes. The app's CSP allows
-   neither `fetch` nor the blob URLs through which three.js loads pictures embedded in a GLB, the
-   server's stage page not even `data:` pictures. Never embed a picture in the GLB.
+2. Use `paint/paintkit.py` to place fills, tiles, soft shadows and brush strokes by part and
+   surface point. `paint_mini_backpack.py` is a small example. Port `0` runs TextureCraft CLI
+   headlessly on a 2048 px atlas. A positive port connects to a TextureCraft window started with
+   `--control <port> --empty`. Each script regenerates its project, so keep manual edits elsewhere.
+3. `paint/publish.py` downsamples the atlas, runs PhotoCraft's unsharp mask and writes the WebP to
+   `packages/jelly-scene/art/cosmetics/`. The shared settings in `art/cosmeticSizes.json` allow
+   40,000 bytes for a 512 px image and 120,000 for the selected 1024 px images. Run `pnpm pictures`
+   in the scene package to regenerate `src/cosmeticPictureData.ts`. Both renderers decode the
+   bytes directly. Keep images out of the GLBs because the app and stage restrict blob URLs.
 4. Compare in the browser preview: `/scripts/cosmetic-check.html?wear=<id>&plain` shows it without its
    picture, `&csp` applies the app's rules for pictures and requests.
 

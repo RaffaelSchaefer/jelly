@@ -15,13 +15,11 @@ from paintkit import Painter, tone
 LINE = [(0.5, -0.72), (0.8, -0.86), (1.1, -0.84), (1.33, -0.66), (1.43, -0.4), (1.42, -0.13), (1.31, 0.06), (1.13, 0.12), (1.02, 0.05)]
 RADIUS = [(0.0, 0.085), (0.3, 0.1), (0.6, 0.108), (0.84, 0.118), (1.0, 0.1)]
 Z, FLAT = -0.02, 0.85
-# The stripes of the model are (0.3, 0.355), (0.43, 0.485), (0.56, 0.615) of the length, in the
-# shade 0.72 of the wearer's colour. The painted ones keep their width and spacing.
+# Zwischen diesen Ringen liegen drei modellierte bei 0,3, 0,43 und 0,56 der Länge.
+# Die gemalten Ringe folgen derselben Teilung.
 STRIPES = [(0.17, 0.225), (0.69, 0.745)]
-# The modelled stripes are 0.45 of the fur in linear light in their own colours, but 0.72 once the
-# wearer picks a colour (toon.vert.glsl multiplies it in linear light). A grey in between sits
-# close to both.
-SHADE = 0.58
+# Zwischen der natürlichen Helligkeit des Fells und der wählbaren Farbe vermitteln.
+SHADE = 0.56
 
 
 def curve(points, count):
@@ -57,7 +55,8 @@ def ring(share, out=1.15, count=28):
 def paint(port):
     p = Painter("cat-tail", port)
     fur = p.named("Schwanzfell")[0]
-    p.shade(0.35)
+    p.pattern("Fell", "clouds", p.named("Schwanz"), low=tone(0.88), high=tone(1.06), scale=12)
+    p.shade(0.42)
 
     # Each painted stripe as rings across its width, so it fills like the modelled ones; the outer
     # rings reach the tufts that stand out of the outline.

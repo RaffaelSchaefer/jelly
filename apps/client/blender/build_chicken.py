@@ -35,7 +35,7 @@ BREAST = {"at": (-0.1, -0.58, 0.99), "size": (0.37, 0.3, 0.29)}
 REAR = {"at": (0.19, -0.53, 0.96), "size": (0.3, 0.27, 0.26)}
 # Three tail feathers fanned up from the rear: from a ball (x, y, radius) out at angles in degrees,
 # lengths and tip radii, flattened in depth to `flat` round the plane z.
-TAIL = {"base": (0.38, -0.42, 0.11), "angles": (110, 72, 34), "lengths": (0.22, 0.25, 0.22), "tips": (0.082, 0.082, 0.076), "z": 0.955, "flat": 0.65}
+TAIL = {"base": (0.38, -0.42, 0.11), "angles": (115, 69, 26), "lengths": (0.226, 0.293, 0.252), "tips": (0.078, 0.083, 0.069), "z": 0.955, "flat": 0.65}
 # The head: as big as the body is tall, a little wider than tall, like a mochi.
 HEAD = {"at": (-0.32, -0.07, 1.01), "size": (0.36, 0.33, 0.31)}
 # How soft the seams are: rear into breast, tail into body and head onto body (a soft chin).
@@ -63,7 +63,7 @@ WATTLE = {"down": 0.075, "out": 0.022, "size": (0.028, 0.038, 0.026)}
 # The comb: three bumps across the head's top, front (left) to back, as (x, z) offsets from the
 # head's middle, radius and how far their middle stands out of the head. Each grows from a narrower
 # root (`root` of its radius) inside the head; `step` is the grid it is meshed on, `verts` its budget.
-COMB = {"bumps": [((-0.14, 0.03), 0.07, 0.75), ((-0.025, 0.0), 0.08, 0.8), ((0.07, -0.03), 0.066, 0.72)], "root": 0.8, "sink": 0.4, "step": 0.0075, "verts": 640}
+COMB = {"bumps": [((-0.14, 0.03), 0.07, 0.75), ((-0.025, 0.0), 0.086, 0.88), ((0.07, -0.03), 0.066, 0.72)], "root": 0.8, "sink": 0.4, "step": 0.0075, "verts": 640}
 
 # The wing: a teardrop of circles from front to tip, three scallops along its lower back edge.
 WING = {
@@ -72,7 +72,7 @@ WING = {
 }
 # The cream breast below the chin: an oval, a little wider at the bottom, of half sizes (across, up)
 # and taper.
-BREAST_PATCH = {"centre": (-0.19, -0.62), "egg": (0.14, 0.18, 0.08), "lift": 0.002, "half": 0.016}
+BREAST_PATCH = {"centre": (-0.19, -0.62), "egg": (0.14, 0.18, 0.08), "lift": 0.002, "half": 0.021}
 # Three little cream speckles on the back: (x, y, radius).
 SPECKLES = {"dots": [(0.1, -0.35, 0.02), (0.155, -0.315, 0.015), (0.16, -0.38, 0.013)], "lift": 0.002, "half": 0.006}
 # Two feet below the body, soles to the front: (x, y, z, roll in degrees), and the foot as circles
@@ -85,10 +85,10 @@ FOOT = {"r": 0.11, "half": 0.03, "tilt": (0, 0.3, 1), "circles": [(0, 0.38, 0.28
 # small for a plush rim and its own glow, both wash it out to pink. The lower half of the beak
 # shares the feet's deeper orange.
 SWATCH = {
-    "Huhnbraun": ("#6a2e0c", 0.3, 0.6),
-    "Huhnflügel": ("#451a04", 0.2, 0.6),
+    "Huhnbraun": ("#76300e", 0.24, 0.76),
+    "Huhnflügel": ("#482006", 0.17, 0.71),
     "Huhnbauch": ("#e9b878", 0.8, 0.6),
-    "Huhnkamm": ("#a00a18", 0.3, 0.4),
+    "Huhnkamm": ("#b80c24", 0.2, 0.78),
     "Huhnlappen": ("#a00a18", 0.1, 0.15),
     "Huhnschnabel": ("#ffa600", 0.3, 0.2),
     "Huhnorange": ("#f06a00", 0.25, 0.2),
@@ -291,4 +291,5 @@ def build(collection):
     assert not found, found
 
 
-generator.run("chicken", "Hände", build, __file__)
+if __name__ == "__main__":
+    generator.run("chicken", "Hände", build, __file__)

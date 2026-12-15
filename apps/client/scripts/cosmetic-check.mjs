@@ -62,6 +62,7 @@ const scene = (pulse) =>
       dpr: 2,
     },
     frameLimit: null,
+    fitToWindow: PARAMS.has("window"),
     color: PARAMS.get("color") ?? "mint",
     pulse,
     reducedMotion: !PARAMS.has("motion"),

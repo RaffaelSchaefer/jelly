@@ -35,7 +35,7 @@ BAND_LIFT = {"cloth": 0.03, "side": 0.018, "from": -0.02, "to": 0.05}
 # The cloth: top corners at |x| `width` just above the band's centre line, the rounded point below.
 # Its sides bow out a little and ripple `waves` times, as the folds reach them. `lift` and `half`
 # give its distance off the body and half thickness.
-CLOTH = {"width": 0.5, "top": 0.01, "tip": -0.34, "round": 0.055, "bow": 0.012, "wave": 0.006, "waves": 1, "lift": 0.012, "half": 0.009}
+CLOTH = {"width": 0.5, "top": 0.01, "tip": -0.34, "round": 0.061, "bow": 0.014, "wave": 0.009, "waves": 1, "lift": 0.012, "half": 0.009}
 # Points of the outline per stretch: under the band, each side and round the point.
 OUTLINE = {"top": 18, "side": 20, "tip": 8}
 # The profile (scale towards the middle, height in halves) from the back to the front: a flat back,
@@ -47,13 +47,13 @@ CLOTH_MIDDLE = (0.0, -0.08)
 # are the valleys between them.
 FOLDS = [
     (-1, 0.35, 0.026, 0.04), (-1, 0.57, -0.01, 0.035), (-1, 0.8, 0.02, 0.04),
-    (1, 0.25, 0.03, 0.038), (1, 0.43, -0.01, 0.032), (1, 0.62, 0.028, 0.04), (1, 0.8, -0.008, 0.032), (1, 0.95, 0.018, 0.038),
+    (1, 0.29, 0.039, 0.043), (1, 0.45, -0.009, 0.036), (1, 0.64, 0.034, 0.048), (1, 0.8, -0.007, 0.029), (1, 0.95, 0.019, 0.04),
 ]
 # Every ridge rises over the first `fade_in` of its length (under the band it would poke through
 # the band), widens from `narrow` times its width and fades with the power `falloff`.
-FOLD = {"fade_in": 0.15, "narrow": 0.6, "falloff": 1.2}
+FOLD = {"fade_in": 0.15, "narrow": 0.6, "falloff": 1.08}
 # The cloth bellies out a little over the chest: (x, y), rise and half sizes.
-DRAPE = {"at": (0.0, -0.16), "rise": 0.014, "size": (0.25, 0.14)}
+DRAPE = {"at": (0.0, -0.16), "rise": 0.022, "size": (0.27, 0.15)}
 
 # Polka dots (x, y, radius) on the cloth, as thin domes over its front; one slips under the band.
 DOTS = [
@@ -61,26 +61,26 @@ DOTS = [
     (0.16, -0.17, 0.032), (-0.21, -0.14, 0.024), (0.03, -0.26, 0.03), (-0.35, -0.02, 0.026),
 ]
 # Points round a dot from a radius on: (radius, points).
-DOT = {"lift": 0.002, "half": 0.0045, "rings": [(0.04, 18), (0.028, 14), (0.0, 12)]}
+DOT = {"lift": 0.0015, "half": 0.0035, "rings": [(0.04, 18), (0.028, 14), (0.0, 12)]}
 DOT_PROFILE = [(1.0, -1.0), (1.0, 0.0), (0.8, 0.8), (0.45, 1.0)]
 # The hem along both lower edges: (across, deep), centred on the cloth's rim at `sit` of its half
 # thickness, so it stands a little proud of the front.
-HEM = {"across": 0.011, "deep": 0.009, "sit": 0.5, "count": 34}
+HEM = {"across": 0.011, "deep": 0.009, "sit": 0.5, "count": 43}
 
 # The knot at the cloth's right corner: half sizes (across, up, deep) and how far it stands out.
 KNOT = {"at": (0.5, 0.01), "size": (0.09, 0.075, 0.058), "lift": 0.075, "power": 2.9, "roll": -25}
 # Tails from under the knot onto the body: (angle in degrees, length). A tail is a leaf whose radii
 # swell from its base to its belly at `belly` of its length, then `taper` to its round tip; it lies
 # `lift` off the body and rises by `rise` towards the knot.
-TAILS = [(-106, 0.18), (-34, 0.16)]
+TAILS = [(-103, 0.197), (-28, 0.166)]
 TAIL = {"radii": (0.022, 0.058, 0.032), "belly": 0.7, "taper": 1.5, "lift": 0.02, "half": 0.011, "rise": 0.035}
 TAIL_PROFILE = [(1.0, -1.0), (1.0, 0.0), (0.92, 0.8), (0.6, 1.0)]
 
 # name -> (hex, glow, fluff, tint). Deeper than they show: the app lightens every colour towards pastel.
 SWATCH = {
-    "Halstuchrot": ("#a00a18", 0.25, 0.4, 1),
-    "Halstuchband": ("#7a0412", 0.2, 0.4, 0.55),
-    "Halstuchpunkte": ("#fbe9c8", 0.9, 0.4),
+    "Halstuchrot": ("#a00a18", 0.23, 0.68, 1),
+    "Halstuchband": ("#7a0412", 0.18, 0.58, 0.55),
+    "Halstuchpunkte": ("#fbe9c8", 0.76, 0.7),
 }
 
 
@@ -288,7 +288,10 @@ def tail_mesh(angle, length):
 
     def offset(x, y, h):
         u = min(max(((x - bx) * ca + (y - by) * sa) / length, 0.0), 1.0)
-        return t["lift"] + t["rise"] * (1 - u) ** 2 + t["half"] * h
+        # Mittelfalte am Knoten, die sich zur außenliegenden Spitze wieder öffnet.
+        across = -(x - bx) * sa + (y - by) * ca
+        crease = 0.014 * math.exp(-(across / 0.023) ** 2) * math.sin(math.pi * u)
+        return t["lift"] + t["rise"] * (1 - u) ** 2 + t["half"] * h - crease
 
     middle = (bx + length * 0.5 * ca, by + length * 0.5 * sa)
     return lay(outline, middle, offset, TAIL_PROFILE)
@@ -303,4 +306,5 @@ def build(collection):
     generator.add_mesh(collection, "bandana_tails", merge([tail_mesh(*tail) for tail in TAILS]), red)
 
 
-generator.run("bandana", "Körper", build, __file__)
+if __name__ == "__main__":
+    generator.run("bandana", "Körper", build, __file__)

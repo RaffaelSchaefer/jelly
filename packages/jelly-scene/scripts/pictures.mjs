@@ -1,8 +1,8 @@
 /**
  * Schreibt `src/cosmeticPictureData.ts` aus den Bildern in `art/cosmetics`: das gemalte Bild jedes
  * Cosmetics als Data-URL. So bündeln App (Vite) und Server-Bühne (esbuild) sie ohne eigenen Loader,
- * und die App braucht keine Anfrage, die ihre CSP ablehnt. Mit `pnpm pictures` nach jedem neuen Bild
- * ausführen. `--check` meldet nur, ob die Datei aktuell ist und jedes Bild im Budget liegt.
+ * und die App braucht keine Anfrage, die ihre CSP ablehnt. Mit `pnpm pictures` nach jedem neuen
+ * Bild ausführen. `--check` meldet nur, ob die Datei aktuell ist und jedes Bild im Budget liegt.
  *
  * @module
  */
@@ -13,7 +13,14 @@ import { fileURLToPath } from "node:url";
 const ART = new URL("../art/cosmetics/", import.meta.url);
 const TARGET = new URL("../src/cosmeticPictureData.ts", import.meta.url);
 /** So viele Bytes darf ein Bild höchstens haben: Die Bilder liegen im Haupt-Chunk des Pets. */
-export const PICTURE_BUDGET = 40_000;
+const limits = JSON.parse(
+  readFileSync(new URL("../art/cosmeticSizes.json", import.meta.url), "utf8"),
+);
+
+/** Nur ausgewählte Modelle tragen die größere Fassung für die Nahaufnahme im Studio. */
+export function pictureBudget(key) {
+  return limits.large.includes(key) ? limits.largeBytes : limits.defaultBytes;
+}
 const HEAD = `/**
  * Die gemalten Bilder der Cosmetics als Data-URL. Geschrieben von \`pnpm pictures\` aus
  * \`art/cosmetics\`, nicht von Hand ändern. Ein Cosmetic ohne Bild bleibt einfarbig je Material.
@@ -43,8 +50,9 @@ export function writePictureModule() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = writePictureModule();
-  const heavy = readPictures().filter(({ bytes }) => bytes.length > PICTURE_BUDGET);
-  for (const { key, bytes } of heavy) console.error(`${key}: ${bytes.length} Bytes, über dem Budget`);
+  const heavy = readPictures().filter(({ key, bytes }) => bytes.length > pictureBudget(key));
+  for (const { key, bytes } of heavy)
+    console.error(`${key}: ${bytes.length} Bytes, über dem Budget`);
   if (process.argv.includes("--check")) {
     const current = existsSync(TARGET) && readFileSync(TARGET, "utf8") === text;
     process.exit(current && heavy.length === 0 ? 0 : 1);

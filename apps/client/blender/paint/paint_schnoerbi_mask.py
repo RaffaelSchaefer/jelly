@@ -37,18 +37,20 @@ def ring(side, inset, start=0.0, end=2 * math.pi, count=48):
 def paint(port):
     p = FrontPainter("schnoerbi-mask", port)
     plate = p.named("Maskengold")[0]
-    p.shade(0.35, parts=[plate, p.named("Buschcreme")[0]])
+    p.shade(0.55, parts=[plate, p.named("Buschcreme")[0]])
 
     # A darker rim round each eye hole.
     p.layer("eye rims", [plate])
     for side in (1, -1):
-        p.line(plate, ring(side, -0.016), tone(0.7), 0.014)
+        p.line(plate, ring(side, -0.016), tone(0.58), 0.015)
 
     # A groove along the outer edge, cut off where the loops merge in the middle.
     p.layer("groove", [plate])
     for side in (1, -1):
         points = [point for point in ring(side, 0.032, -math.pi * 0.62, math.pi * 0.72, 64)]
-        p.line(plate, [point for point in points if side * point[0] > 0.035], tone(0.68), 0.012)
+        groove = [point for point in points if side * point[0] > 0.035]
+        p.line(plate, groove, tone(0.65), 0.008)
+        p.line(plate, groove[4:-4], tone(0.57), 0.014)
     p.save()
     return p.publish()
 

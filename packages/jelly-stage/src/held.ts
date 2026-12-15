@@ -23,8 +23,8 @@ import { Object3D, type BufferGeometry } from "three";
 
 import type { StagePlayer } from "./types.ts";
 
-/** Every slot the stage draws. */
-export const WORN_SLOTS = ["head", "face", "hands", "body", "aura"];
+/** Slots drawn from a model. The aura uses its own shader. */
+export const WORN_SLOTS = ["head", "face", "hands", "body"];
 
 /** The holders a jelly wears its cosmetics in, all inside its root. */
 export interface Wearer {

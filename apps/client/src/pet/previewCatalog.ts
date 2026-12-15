@@ -55,33 +55,9 @@ export const PREVIEW_CATALOG: Catalog = {
     { key: "food", label: "Wer holt mit Essen?" },
   ],
   cosmetics: [
-    {
-      key: "headset",
-      name: "Headset",
-      scope: "permanent",
-      slot: "head",
-      colorable: true,
-      unlock: "shop",
-      price: 1,
-    },
-    {
-      key: "headset-neutral",
-      name: "Headset schlicht",
-      scope: "permanent",
-      slot: "head",
-      colorable: true,
-      unlock: "shop",
-      price: 1,
-    },
-    {
-      key: "beanie",
-      name: "Mütze",
-      scope: "permanent",
-      slot: "head",
-      colorable: true,
-      unlock: "shop",
-      price: 2,
-    },
+    { ...WARE, key: "headset", name: "Headset", slot: "head", price: 1 },
+    { ...WARE, key: "headset-neutral", name: "Headset schlicht", slot: "head", price: 1 },
+    { ...WARE, key: "beanie", name: "Mütze", slot: "head", price: 2 },
     {
       key: "sprout",
       name: "Spross",
@@ -299,6 +275,22 @@ export const PREVIEW_CATALOG: Catalog = {
     { ...WARE, key: "nail-sword", name: "Ritternagel", slot: "hands", price: 3, colorable: false },
     // Die große Plasmakanone, das Plasma in der Farbe des Trägers.
     { ...WARE, key: "bfg", name: "BFG", slot: "hands", price: 10 },
+    {
+      key: "glow-aura",
+      name: "Glüh-Aura",
+      scope: "permanent",
+      slot: "aura",
+      colorable: false,
+      unlock: "award",
+    },
+    {
+      key: "highlight-aura",
+      name: "Leuchtaura",
+      scope: "permanent",
+      slot: "aura",
+      colorable: false,
+      unlock: "none",
+    },
     // Der Hut des Zauberers, nur geliehen.
     {
       key: "wizard-hat",
