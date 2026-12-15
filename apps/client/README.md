@@ -134,8 +134,16 @@ vergibt der Admin, sie gelten einmal. Beim Start prüft sie
   die obere Kopfhälfte streichelt es. Beide zählen beim Server als Stupser, das Streicheln einmal je Geste, und
   haben eigene Bewegung, eigenen Laut und eigene Sprechblase. In der Browser-Vorschau reagieren Stupser,
   Nasenstupser und Streicheln ohne Server und ohne XP.
-- Über den Emote-Tropfen rechts am Jelly lassen sich Winken, Tanzen, Jubeln, Lachen, Schlafen,
-  Herz, Schulterzucken, Zeigen, Grübeln, Wütend, Traurig und Schüchtern auswählen. Die Hände haben
+- Über den Apfel im Dock kannst du dein Jelly auch zwischen den LANs füttern. Tippe auf Erdbeere,
+  Melone, Donut oder Keks oder ziehe den Snack zum Gesicht. Mit der Tastatur wählst du per Tab und
+  fütterst mit Enter oder Leertaste. Neben dem Gesicht loslassen bricht den Zug ab. Escape oder das
+  Kreuz schließt das Tablett. Solange es offen ist, pausieren Stupsen und Streicheln. Füttern bleibt
+  lokal und ändert weder XP noch Münzen oder deine eigene Essensmeldung.
+- Die Palette rechts am Jelly öffnet das Studio. Der Smiley im Dock öffnet die Emote-Leiste.
+  Mit der Maus oder den Pfeiltasten kannst du die Gesten lautlos am Jelly ausprobieren. Ein Klick
+  oder Tipp sendet die Geste während einer LAN. Außerhalb der LAN bleibt es bei der Vorschau.
+  Zur Auswahl stehen Winken, Tanzen, Jubeln, Lachen, Schlafen,
+  Herz, Schulterzucken, Zeigen, Grübeln, Wütend, Traurig und Schüchtern. Die Hände haben
   drei Finger und einen Daumen und drehen sich mit der Geste. Das Gesicht wechselt dazu Augenform
   (offen, `^^`, `>_<`, geschlossen), zeigt Brauen, Röte und eigene Mundformen. Jede Emotion hat
   eine eigene Stimmlage und ein eigenes Tempo: Wut klingt tief und schnell, Trauer tief und langsam,
@@ -265,6 +273,7 @@ src/
   Studio.tsx          Anpassen direkt am Jelly: Blobs, Popovers, Namensschild
   studio/             Bausteine des Studios (Blob, Popover, Namensschild)
   SignPicker.tsx      Schild-Tropfen und Kapsel-Säule
+  SnackTray.tsx       Füttern mit den 3D-Snacks aus scene/SnackModels.tsx, Gesten und Zeiten in pet/feeding.ts
   Hatch.tsx           Einstieg auf der Bühne: Ei aus Glas, Name, Farbe, Code und das Schlüpfen
   PopoutDrops.tsx     Tropfen für Karte und Shop
   map/                Karte im eigenen Fenster (map.html), ohne React: Seite, Daten, Partner-Emotes, Vorschau

@@ -1,8 +1,8 @@
 /**
- * Das flüssige Glas von Studio, Emotes und Schildern: zeichnet Blobs und Popovers als Tropfen in
- * die Canvas.
+ * Das flüssige Glas von Studio und Schildern: zeichnet Blobs und Popovers als Tropfen in die
+ * Canvas.
  *
- * Form und Lage kommen aus dem DOM. `Studio.tsx`, `EmotePicker.tsx` und `SignPicker.tsx` legen
+ * Form und Lage kommen aus dem DOM. `Studio.tsx`, `PetStage.tsx` und `SignPicker.tsx` legen
  * Elemente mit `data-liquid` an, die per CSS schweben, wachsen und auf den Mauszeiger reagieren.
  * Hier wird nur abgelesen, wo sie gerade sind. So liegen die Knöpfe immer genau auf ihrem Tropfen.
  * Der Shader läuft als letztes über das fertige Bild, damit er es brechen kann. Nichts kostet das
@@ -29,11 +29,10 @@ import { createGlass, FULLSCREEN, readShapes, type GlassUniforms } from "./glass
 
 /**
  * Plätze in der Reihenfolge des DOM. Im Studio: Namensschild, Fertig-Knopf, sechs Blobs und ein
- * Popover. Am Jelly: Emote-Tropfen, Emote-Auswahl (geschlossen leer), Karten- und Shop-Tropfen,
- * Schild-Tropfen, Füllung der Säule und ihre Kapseln, zuletzt die Sprechblase mit ihrem Schwanz.
- * Beim Aufstieg: Kapsel, XP-Tropfen und, falls die LAN Münzen zahlt, der Münz-Tropfen. Beim
- * Einstieg: das Ei und die Kapsel, die beide für sich bleiben, dann die Sprechblase mit ihrem
- * Schwanz.
+ * Popover. Am Jelly: Aussehen-Tropfen, Karten- und Shop-Tropfen, Schild-Tropfen, Füllung der Säule
+ * und ihre Kapseln, zuletzt die Sprechblase mit ihrem Schwanz. Beim Aufstieg: Kapsel, XP-Tropfen
+ * und, falls die LAN Münzen zahlt, der Münz-Tropfen. Beim Einstieg: das Ei und die Kapsel, die
+ * beide für sich bleiben, dann die Sprechblase mit ihrem Schwanz.
  *
  * Ponytail: Platz für neun Kapseln, solange die Blase weg ist. Darüber fehlt das Glas, zuerst der
  * Blase, während die Säule zurückläuft. Mehr Plätze kosten jedes Pixel einen Blick mehr, also erst
@@ -91,7 +90,7 @@ function copyBackdrop(renderer: WebGLRenderer, uniforms: GlassUniforms) {
  * Muss in `<Canvas>` stehen. Bleibt auch ohne Flächen dort: So kann das Glas noch verschwinden und
  * das Jelly beim Zurückfahren der Kamera weich auslaufen, wenn das Studio schon zu ist.
  *
- * @param anchors - Das Element mit den Flächen, solange Studio oder Emote-Tropfen sichtbar sind.
+ * @param anchors - Das Element mit den Flächen, solange Studio oder Aussehen-Tropfen sichtbar sind.
  */
 export default function LiquidGlass({
   color,

@@ -4,7 +4,7 @@
  * @module
  */
 
-import { EMOTE_GLYPHS, isEmoteKey } from "@jelly/scene/emotes";
+import { isEmoteKey } from "@jelly/scene/emotes";
 import { isPartnerMotionKey } from "@jelly/scene/partner-emotes";
 import { lazy, Suspense, useEffect, useRef, useState, type RefObject } from "react";
 
@@ -12,7 +12,8 @@ import type { CongaDance } from "./scene/congaStep";
 import type { ActiveEmote } from "./useEmotes";
 import type { PetGame } from "./usePet";
 
-import EmotePicker from "./EmotePicker";
+import EmoteIcon from "./EmoteIcon";
+import EmotePicker, { useEmotePreview } from "./EmotePicker";
 import Hatch, { useHatchWave } from "./Hatch";
 import LevelUp, { useCelebration } from "./LevelUp";
 import {
@@ -27,8 +28,9 @@ import {
 } from "./pet";
 import PopoutDrops from "./PopoutDrops";
 import SignPicker from "./SignPicker";
+import SnackTray, { useFeeding } from "./SnackTray";
 import Studio from "./Studio";
-import { SpeechBubble } from "./ui";
+import { Icon, SpeechBubble } from "./ui";
 import { useJellyVoice, type ActiveVoice } from "./useJellyVoice";
 import { usePetTouch } from "./usePetTouch";
 
@@ -48,16 +50,11 @@ export type PanelId =
   | "levelup"
   | "look"
   | "settings"
+  | "feed"
   | "emotes"
   | "signs"
   | "schedule"
   | "update";
-
-/** Vorübergehende Anzeige, ohne die letzte Fortschrittsmeldung zu überschreiben. */
-function emoteMessage(emote: ActiveEmote | null) {
-  if (!emote) return null;
-  return isEmoteKey(emote.key) ? `${EMOTE_GLYPHS[emote.key]} ${emote.label}` : emote.label;
-}
 
 /** Ob gerade ein Partner-Emote läuft: zu zweit, allein oder gar nicht. Steuert `styles.css`. */
 function duetMode(emote: ActiveEmote | null) {
@@ -71,18 +68,22 @@ function duetMode(emote: ActiveEmote | null) {
  * @param hatch - Ob der Einstieg läuft, samt dem Schlüpfen danach. Dann gibt es nichts anderes.
  */
 function stageModes(panel: PanelId | null, hatch: boolean) {
-  const dropsVisible = !hatch && (panel === null || panel === "emotes" || panel === "signs");
+  const dropsVisible = !hatch && (panel === null || panel === "signs");
   const studio = !hatch && panel === "look";
+  const feed = !hatch && panel === "feed";
+  const emotes = !hatch && panel === "emotes";
   const levelUp = !hatch && panel === "levelup";
   return {
     hatch,
     studio,
     levelUp,
     dropsVisible,
+    emotes,
+    feed,
     // Wo Glas liegt, braucht es die Lage des Jellys und die Flächen aus dem DOM.
-    glass: hatch || studio || levelUp || dropsVisible,
+    glass: [hatch, studio, levelUp, dropsVisible, feed, emotes].some(Boolean),
     // Säule der Schilder und Emote-Auswahl bräuchten den Platz. Sonst läuft das Glas gar nicht.
-    bubble: hatch || (dropsVisible && panel === null),
+    bubble: hatch || panel === null,
   };
 }
 
@@ -136,18 +137,14 @@ const WAKING_UP = <span className="render-fallback">Dein Begleiter wacht auf …
 function PetVisual({
   game,
   me,
-  reducedMotion,
-  rendering,
-  frameLimit,
-  sign,
-  emote,
-  equipped,
-  voiced,
-  conga,
-  focus,
-  anchors,
-  onSlowDevice,
+  feed,
+  emotes,
+  onClose,
+  ...scene
 }: {
+  feed: boolean;
+  emotes: boolean;
+  onClose: () => void;
   game: PetGame;
   me: Me;
   reducedMotion: boolean;
@@ -165,35 +162,42 @@ function PetVisual({
   const started = useSceneStart(game.ready || game.error !== "");
   const { probe, handlers, petting, lean } = usePetTouch(game);
   const { touched } = game;
+  const { session, loaded } = useFeeding(feed);
   return (
-    <button
-      className="pet-touch"
-      aria-label={`${me.name} anstupsen`}
-      // Das Jelly antwortet selbst mit seiner Stimme.
-      data-sound="none"
-      // Auch in der Vorschau: Dort reagiert es ohne Server und ohne XP.
-      disabled={!game.ready || game.busy || !game.game.me}
-      {...handlers}
-    >
-      <Suspense fallback={WAKING_UP}>
-        {started ? (
-          <PetScene
-            color={me.color}
-            pulse={game.pulse}
-            touch={{ boopedAt: touched?.touch === "boop" ? touched.at : null, petting, lean }}
-            {...{ emote, equipped, reducedMotion, rendering, frameLimit, sign, voiced, conga }}
-            {...{ focus, anchors, onSlowDevice, probe }}
-          />
-        ) : (
-          WAKING_UP
-        )}
-      </Suspense>
-    </button>
+    <>
+      <button
+        className="pet-touch"
+        aria-label={`${me.name} anstupsen`}
+        // Das Jelly antwortet selbst mit seiner Stimme.
+        data-sound="none"
+        // Auch in der Vorschau: Dort reagiert es ohne Server und ohne XP.
+        disabled={emotes || feed || !game.ready || game.busy || !game.game.me}
+        {...handlers}
+      >
+        <Suspense fallback={WAKING_UP}>
+          {started ? (
+            <PetScene
+              feeding={session}
+              color={me.color}
+              pulse={game.pulse}
+              touch={{ boopedAt: touched?.touch === "boop" ? touched.at : null, petting, lean }}
+              {...scene}
+              probe={probe}
+            />
+          ) : (
+            WAKING_UP
+          )}
+        </Suspense>
+      </button>
+      {session ? (
+        <SnackTray {...{ session, probe, loaded, onClose }} onEnjoy={game.hopAndSay} />
+      ) : null}
+    </>
   );
 }
 
 /**
- * Die Tropfen am Jelly. Die Reihenfolge ist auch die der Flächen im Shader: Die Emotes bleiben für
+ * Die Tropfen am Jelly. Die Reihenfolge ist auch die der Flächen im Shader: Der Pinsel bleibt für
  * sich, das Schild fließt mit seinen Kapseln zusammen (siehe `scene/LiquidGlass.tsx`).
  */
 function StageDrops({
@@ -208,14 +212,20 @@ function StageDrops({
 }) {
   return (
     <>
-      <EmotePicker
-        entries={game.catalog.emotes}
-        open={panel === "emotes"}
-        disabled={game.emotesDisabled}
-        onToggle={() => onToggle("emotes")}
-        onClose={onClose}
-        onPick={game.playEmote}
-      />
+      <div className="look-controls">
+        <button
+          type="button"
+          id="look-trigger"
+          className="look-trigger"
+          aria-label="Aussehen"
+          data-liquid="calm"
+          data-tip="Aussehen"
+          aria-expanded={false}
+          onClick={() => onToggle("look")}
+        >
+          <Icon name="palette" />
+        </button>
+      </div>
       <PopoutDrops
         coins={me.coins}
         disabled={!game.ready || game.incoming !== null}
@@ -238,15 +248,38 @@ function StageDrops({
 
 /**
  * Die Sprechblase: Während einer Geste steht dort ihr Name, sonst die letzte Meldung. Sie steht im
- * DOM nach den Tropfen, denn die Emotes brauchen die ersten beiden Plätze im Shader für sich.
+ * DOM nach den Tropfen, damit sie nicht auf die ersten beiden Glasplätze rückt.
  */
-function StageBubble({ game, saidAt, hidden }: { game: PetGame; saidAt: number; hidden: boolean }) {
-  const gesture = emoteMessage(game.activeEmote);
+function StageBubble({
+  game,
+  saidAt,
+  modes,
+  onClose,
+  onPreview,
+}: Pick<PetStageProps, "game" | "onClose"> & {
+  saidAt: number;
+  modes: ReturnType<typeof stageModes>;
+  onPreview: ReturnType<typeof useEmotePreview>["show"];
+}) {
+  if (modes.feed) return null;
+  if (modes.emotes)
+    return (
+      <EmotePicker
+        entries={game.catalog.emotes}
+        previewOnly={!game.emotesAllowed}
+        disabled={game.busy}
+        onPick={game.playEmote}
+        {...{ onClose, onPreview }}
+      />
+    );
+  const gesture = game.activeEmote;
+  const key = gesture?.key;
   return (
     <SpeechBubble
-      text={gesture ?? game.message}
+      text={gesture?.label ?? game.message}
+      icon={key && isEmoteKey(key) ? <EmoteIcon name={key} /> : null}
       saidAt={gesture ? undefined : saidAt}
-      hidden={hidden}
+      hidden={!modes.bubble}
     />
   );
 }
@@ -355,7 +388,8 @@ export default function PetStage(props: PetStageProps) {
   const [region, setRegion] = useState<StudioRegionId | null>(null);
   const [preview, setPreview] = useSignPreview(panel === "signs");
   const modes = stageModes(panel, joining || game.hatching);
-  const { hatch, studio, levelUp, glass, bubble } = modes;
+  const { hatch, studio, feed, emotes, levelUp, glass } = modes;
+  const gesture = useEmotePreview(emotes);
   const { saidAt, voiced } = useJellyVoice(game);
   const cheer = useCelebration(levelUp || game.hatching);
   const wave = useHatchWave(joining);
@@ -365,8 +399,11 @@ export default function PetStage(props: PetStageProps) {
     <div className="pet-stage" ref={stage} data-duet={duetMode(game.activeEmote)}>
       <PetVisual
         {...{ game, me, reducedMotion, rendering, frameLimit, voiced }}
-        sign={studio ? null : signLabel(preview ?? me.sign, game.catalog)}
-        emote={game.activeEmote ?? cheer ?? wave}
+        feed={feed}
+        emotes={emotes}
+        onClose={onClose}
+        sign={studio || feed ? null : signLabel(preview ?? me.sign, game.catalog)}
+        emote={gesture.preview ?? game.activeEmote ?? cheer ?? wave}
         equipped={me.equipped}
         conga={congaDance(game, studio)}
         focus={cameraFocus(hatch, levelUp, region)}
@@ -378,7 +415,7 @@ export default function PetStage(props: PetStageProps) {
         onRegion={setRegion}
         onPreview={setPreview}
       />
-      <StageBubble {...{ game, saidAt }} hidden={!bubble} />
+      <StageBubble {...{ game, saidAt, modes, onClose }} onPreview={gesture.show} />
       <div className="ground-shadow" />
       <h1 className="sr-only">{stageTitle(me, hatchesNew(game.game))}</h1>
     </div>

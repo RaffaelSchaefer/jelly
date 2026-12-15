@@ -28,7 +28,7 @@ export function useEmotes(
   ready: boolean,
 ) {
   const { game, catalog, setGame } = state;
-  const { busy, inFlight, run } = call;
+  const { inFlight, run } = call;
   const [activeEmote, setActiveEmote] = useState<ActiveEmote | null>(null);
   const allowed = inRunningLan(game, ready);
 
@@ -62,5 +62,5 @@ export function useEmotes(
     [allowed, catalog.emotes, inFlight, run, setGame],
   );
 
-  return { activeEmote, playEmote, showEmote, emotesDisabled: !allowed || busy };
+  return { activeEmote, playEmote, showEmote, emotesAllowed: allowed };
 }

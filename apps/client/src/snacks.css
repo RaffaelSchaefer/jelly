@@ -1,0 +1,48 @@
+/* Der Boden des Tabletts liegt hinter der Canvas, die durchsichtigen Knöpfe darüber.
+   So bilden Modell, Schrift und Trefferfläche eine Einheit, auch bei kleiner Pet-Größe. */
+.pet-stage:has(.snack-tray)::before, .snack-tray {
+  position: absolute;
+  bottom: -49px;
+  width: 310px;
+  height: 72px;
+  border-radius: 24px;
+}
+.pet-stage:has(.snack-tray)::before, .emote-tray {
+  content: "";
+  background: linear-gradient(165deg, var(--surface-solid), var(--backdrop-deep));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: inset 0 2px 3px #fff1, 0 5px 12px #0003;
+}
+.snack-tray {
+  z-index: 2;
+  display: flex;
+  padding: 5px 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.snack-tray .icon-button { color: var(--text-muted); border-radius: 50%; }
+.snack {
+  width: 62px;
+  height: 62px;
+  padding: 0 0 4px;
+  display: grid;
+  align-items: end;
+  border: 0;
+  background: transparent;
+  border-radius: 17px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  touch-action: none;
+  cursor: grab;
+}
+.snack:active { cursor: grabbing; }
+.snack[aria-disabled=true] { cursor: default; }
+.snack:focus-visible { outline-offset: 0; }
+@media (hover: hover) {
+  .snack[aria-disabled=false]:hover { background: #ffffff12; color: var(--accent); }
+}
+@media (any-pointer: coarse) {
+  .snack-tray .icon-button { position: relative; }
+  .snack-tray .icon-button::before { content: ""; position: absolute; inset: -7px -4px; }
+}

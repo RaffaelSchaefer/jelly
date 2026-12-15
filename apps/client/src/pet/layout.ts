@@ -16,14 +16,16 @@ export const CANVAS_OVERSCAN = 1.5;
 
 /**
  * Bis hierhin reicht die Canvas mindestens nach oben, in Pixeln ab der Oberkante der Bühne. Das
- * Glas von Sprechblase, Emote-Auswahl und Schild-Säule zeichnet die Canvas: Bei einem kleinen Jelly
- * ragt sie deshalb weiter über als {@link CANVAS_OVERSCAN}, sonst fehlte ihnen oben das Glas.
+ * Glas von Sprechblase, Aussehen-Tropfen und Schild-Säule zeichnet die Canvas: Bei einem kleinen
+ * Jelly ragt sie deshalb weiter über als {@link CANVAS_OVERSCAN}, sonst fehlte ihnen oben das
+ * Glas.
  */
 const GLASS_TOP = 0;
 
 /**
- * So klein zeigen Studio, Einstieg und Aufstieg das Jelly höchstens. Darunter fänden die Tropfen
- * des Studios um das Jelly keinen Platz, und Ei und Zahl des Aufstiegs würden unlesbar.
+ * So klein zeigen Studio, Emotes, Füttern, Einstieg und Aufstieg das Jelly höchstens. Darunter
+ * fänden die Tropfen des Studios um das Jelly keinen Platz, und Ei und Zahl des Aufstiegs würden
+ * unlesbar.
  */
 export const SHOWCASE_SIZE = 70;
 
@@ -86,10 +88,10 @@ export function stageLayout(size: number) {
 }
 
 /**
- * In welcher Größe die Bühne das Jelly gerade zeigt. Studio, Einstieg und Aufstieg zeigen ein
- * kleines Jelly in {@link SHOWCASE_SIZE}, danach schrumpft es zurück.
+ * In welcher Größe die Bühne das Jelly gerade zeigt. Studio, Emotes, Füttern, Einstieg und Aufstieg
+ * zeigen ein kleines Jelly in {@link SHOWCASE_SIZE}, danach schrumpft es zurück.
  *
- * @param showcase - Ob Studio, Einstieg oder Aufstieg offen ist.
+ * @param showcase - Ob Studio, Emotes, Füttern, Einstieg oder Aufstieg offen ist.
  */
 export function stageSize(size: number, showcase: boolean) {
   return showcase ? Math.max(size, SHOWCASE_SIZE) : size;

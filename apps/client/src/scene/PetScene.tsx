@@ -9,7 +9,9 @@
 import type { Jelly } from "@jelly/scene";
 
 import { Canvas } from "@react-three/fiber";
-import { useEffect, useState, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useState, type RefObject } from "react";
+
+import type { Feeding } from "../SnackTray";
 
 import {
   CANVAS_OVERSCAN,
@@ -26,6 +28,14 @@ import RenderBoundary from "./RenderBoundary";
 import StudioAnchors from "./StudioAnchors";
 import TouchZones from "./TouchZones";
 import { OVERSCAN_STYLE, overscanFov } from "./useOverscan";
+
+const SnackModels = lazy(() => import("./SnackModels"));
+
+/** Ein Ladefehler der Snacks lässt das Jelly und den Schließen-Knopf stehen. */
+function SnackFailure({ session }: { session: Feeding }) {
+  useEffect(() => session.loaded(false), [session]);
+  return null;
+}
 
 /**
  * Meldet, wenn das Gerät nicht hinterherkommt. Zählt die Bildschirmaktualisierungen statt der
@@ -62,6 +72,8 @@ export interface PetSceneProps extends Omit<CharacterProps, "quality"> {
   onSlowDevice?: () => void;
   /** Bekommt die Abfrage der Trefferzonen am Kopf, für Nasenstupser und Streicheln. */
   probe?: RefObject<HeadProbe | null>;
+  /** Solange das Tablett offen ist. */
+  feeding?: Feeding | null;
 }
 
 /** Das Pet auf transparentem Hintergrund. Ohne WebGL erscheint ein Hinweis statt eines Fehlers. */
@@ -72,6 +84,7 @@ export default function PetScene({
   anchors,
   onSlowDevice,
   probe,
+  feeding,
   ...character
 }: PetSceneProps) {
   const [jelly, setJelly] = useState<Jelly | null>(null);
@@ -82,6 +95,8 @@ export default function PetScene({
         aria-hidden="true"
         camera={{ position: [0, 0.1, 5.8], fov: overscanFov(CANVAS_OVERSCAN) }}
         style={OVERSCAN_STYLE}
+        // Die Browser-Vorschau skaliert kleine Fenster schon per CSS, nicht erneut in Fiber.
+        resize={{ offsetSize: true }}
         // Pixeldichte deckeln, damit hochauflösende Displays nicht unnötig GPU kosten.
         dpr={rendering.dpr}
         gl={{ alpha: true, antialias: true, powerPreference: "low-power" }}
@@ -106,6 +121,13 @@ export default function PetScene({
         ) : null}
         {anchors && jelly ? <StudioAnchors jelly={jelly} target={anchors} /> : null}
         {probe && jelly ? <TouchZones jelly={jelly} probe={probe} /> : null}
+        {feeding && jelly ? (
+          <RenderBoundary fallback={<SnackFailure session={feeding} />}>
+            <Suspense fallback={null}>
+              <SnackModels session={feeding} jelly={jelly} still={character.reducedMotion} />
+            </Suspense>
+          </RenderBoundary>
+        ) : null}
         {rendering.glass ? (
           <LiquidGlass
             color={character.color}

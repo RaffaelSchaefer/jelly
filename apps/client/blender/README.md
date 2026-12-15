@@ -259,3 +259,19 @@ pnpm run blender:reference
 Then in Blender, delete the objects in **Referenz** and import `blender/pet_reference.obj` again
 (File → Import → Wavefront, Forward −Z, Up Y), or set up a fresh file. Check that existing cosmetics
 still fit.
+
+## Snacks für das eigene Jelly
+
+Vom Verzeichnis `apps/client` aus lassen sich Modelle und Keksbild getrennt neu erzeugen.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python blender/build_snacks.py
+python3 -B blender/bake_crumb.py
+```
+
+Der erste Aufruf erzeugt `src/scene/snacks.glb` ohne offene Blender-Datei. Jeder Snack liegt um den
+Ursprung mit etwa einer Einheit Radius. Die Eigenschaft `part` verbindet alle Teile einer Sorte mit
+ihrem Knopf in `src/pet/feeding.ts`. Die App lädt das Modell erst beim Füttern.
+
+Der zweite Aufruf erzeugt `src/scene/crumb.webp` mit der MaterialCraft-CLI auf macOS und ImageMagick.
+Das Bild moduliert die Farbe des Kekses im Toon-Shader. Die UVs sind von vorn projiziert.

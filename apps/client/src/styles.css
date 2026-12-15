@@ -89,7 +89,7 @@ html[data-surface='preview'] .pet-window { position: absolute; top: 50%; left: 5
 .ground-shadow { position: absolute; top: var(--feet, 299px); width: calc(140px * var(--pet-scale, 1)); height: calc(18px * var(--pet-scale, 1)); border-radius: 50%; background: #08141177; filter: blur(calc(9px * min(var(--pet-scale, 1), 1))); }
 /* Partner emote: both jellies stand on the same shadow, it is never moved in 3D. The drops hang on the jelly and would circle it while it turns, an empty shape is skipped by the glass. */
 .pet-stage[data-duet='pair'] .ground-shadow { width: calc(300px * var(--pet-scale, 1)); }
-.pet-stage[data-duet] :is(.emote-controls, .sign-controls) { display: none; }
+.pet-stage[data-duet] :is(.look-controls, .sign-controls) { display: none; }
 .pet-controls { position: relative; z-index: 3; margin: 8px auto 0; width: fit-content; }
 .dock, .panel { background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 28px #0003, inset 0 1px 0 #ffffff08; backdrop-filter: blur(22px) saturate(125%); -webkit-backdrop-filter: blur(22px) saturate(125%); border-radius: 18px; }
 .dock { padding: 3px; border-radius: 11px; background: var(--surface); border-color: #ffffff0d; box-shadow: 0 3px 10px #0002; }

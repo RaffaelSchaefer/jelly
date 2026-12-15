@@ -6,7 +6,7 @@
  * Das Glas zeichnet `scene/LiquidGlass.tsx` aus der Lage der `data-liquid`-Elemente, die Deckkraft
  * sieht es nicht. Darum schrumpfen Tropfen und Blase mit `transform` auf ihrer Stelle zu nichts: Das
  * Glas liest ihre Größe per `getBoundingClientRect` und verschwindet mit ihnen. Sie bleiben dabei im
- * DOM, sonst rückten Blase und Schwanz auf die Plätze der Emotes, die mit nichts verschmelzen. Im
+ * DOM, sonst rückten Blase und Schwanz auf die ersten Glasplätze, die mit nichts verschmelzen. Im
  * optimierten Modus tragen dieselben Elemente ihre Fläche selbst und gehen genauso.
  *
  * Ausblenden wartet kurz, damit nichts flackert, wenn der Zeiger nur über den Rand streift.
@@ -25,7 +25,7 @@ html[data-reduced-motion] .pet-window {
 }
 
 /* Der Weg zurück. Eigene Übergänge der Elemente stehen mit drin, die Kurzschreibweise ersetzt sie. */
-.pet-window :is(.dock, .loading, .emote-controls, .sign-controls) {
+.pet-window :is(.dock, .loading, .look-controls, .sign-controls) {
   transition: opacity var(--idle-in);
 }
 
@@ -35,7 +35,7 @@ html[data-reduced-motion] .pet-window {
     opacity var(--idle-in);
 }
 
-.pet-window .emote-trigger {
+.pet-window .look-trigger {
   transition: transform var(--idle-pop);
 }
 
@@ -55,7 +55,7 @@ html[data-reduced-motion] .pet-window {
 
 /* Der Weg hinaus. */
 html[data-idle-view]:not(:has(:focus-visible)) .pet-window
-  :is(.window-tools, .dock, .loading, .emote-controls, .sign-controls, .emote-trigger, .sign-trigger),
+  :is(.window-tools, .dock, .loading, .look-controls, .sign-controls, .look-trigger, .sign-trigger),
 html[data-idle-view="none"]:not(:has(:focus-visible)) .pet-window .speech {
   opacity: 0;
   transition:
@@ -63,7 +63,7 @@ html[data-idle-view="none"]:not(:has(:focus-visible)) .pet-window .speech {
     transform var(--idle-out);
 }
 
-html[data-idle-view]:not(:has(:focus-visible)) .pet-window :is(.emote-trigger, .sign-trigger),
+html[data-idle-view]:not(:has(:focus-visible)) .pet-window :is(.look-trigger, .sign-trigger),
 html[data-idle-view="none"]:not(:has(:focus-visible)) .pet-window .speech {
   transform: scale(0);
 }
