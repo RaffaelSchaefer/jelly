@@ -70,6 +70,8 @@ export const COSMETICS: Cosmetic[] = [
   { id: "mini-backpack", name: "Mini-Rucksack", slot: "body", icon: "backpack" },
   { id: "fairy-wings", name: "Feenflügel", slot: "body", icon: "wings" },
   { id: "bat-wings", name: "Fledermausflügel", slot: "body", icon: "batwings" },
+  { id: "glow-aura", name: "Glüh-Aura", slot: "aura", icon: "aura" },
+  { id: "highlight-aura", name: "Leuchtaura", slot: "aura", icon: "aura" },
   { id: "cat-tail", name: "Katzenschwanz", slot: "body", icon: "tail" },
 ];
 

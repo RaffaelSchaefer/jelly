@@ -10,12 +10,20 @@
  * @module
  */
 
-import { Mesh, Object3D, Vector3, type Material } from "three";
+import {
+  Mesh,
+  Object3D,
+  Vector3,
+  type Material,
+  type PlaneGeometry,
+  type ShaderMaterial,
+} from "three";
 
 import type { JellyPalette } from "./colors.ts";
 import type { EmoteFrame } from "./emotes.ts";
 
 import { animateBody, animateFace, animateHands, startFrame, type Motion } from "./animation.ts";
+import { updateAura } from "./aura.ts";
 import { createJellyBody, type JellyQuality } from "./body.ts";
 import { animateEmote } from "./emoteAnimation.ts";
 import { createFace, type Face } from "./face.ts";
@@ -31,6 +39,10 @@ const SIDES = [-1, 1] as const;
 export interface Jelly {
   /** Wurzel. Die Animation setzt ihre Höhe, Neigung und Größe, also nicht von außen bewegen. */
   root: Object3D;
+  /** Grundton des Lichtsaums, passend zur Unterkante des Körpers. */
+  auraColor: string;
+  /** Entsteht erst, wenn das Jelly eine Aura trägt. */
+  aura?: Mesh<PlaneGeometry, ShaderMaterial>;
   /** Kopf. Der Körper-Shader folgt seiner Lage. */
   head: Object3D;
   /** Die zwei Hände, links zuerst. Der Shader liest Lage, Drehung und Größe. */
@@ -50,6 +62,8 @@ export interface Jelly {
 export interface JellyFrameInput {
   /** Zeit der Szenenuhr in Sekunden. */
   time: number;
+  /** Getragene Aura, solange sie kein Bühnenlicht verdrängt. */
+  aura?: string;
   /** Zeit seit dem letzten Bild in Sekunden. */
   rawDelta: number;
   /** Zähler, der bei jeder belohnten Aktion steigt. Jede Änderung löst einen Hüpfer aus. */
@@ -95,12 +109,13 @@ export function createJelly(palette: JellyPalette, quality: JellyQuality = "full
   head.add(faceAnchor);
   // Körper, Kopf und Hände müssen Geschwister sein: der Shader liest ihre lokale Lage.
   root.add(createJellyBody(palette, { head, hands, curls }, quality), ...hands, head);
-  return { root, head, hands, curls, faceAnchor, face };
+  return { root, auraColor: palette.glow, head, hands, curls, faceAnchor, face };
 }
 
 /** Bewegt das Jelly für ein Bild: Wippen, Hüpfen, Blinzeln, Strahlen und die Hände. */
 export function animateJelly(jelly: Jelly, motion: Motion, input: JellyFrameInput): void {
   const frame = startFrame(motion, input);
+  updateAura(jelly, input.aura, input.reducedMotion ? 0 : input.time);
   animateBody(jelly.root, jelly.head, frame);
   animateFace(jelly.face, motion, frame);
   animateHands(jelly, motion, frame, input.holding ? (input.hold ?? BOARD_HOLD) : null);

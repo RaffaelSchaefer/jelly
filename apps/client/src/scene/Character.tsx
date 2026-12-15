@@ -25,6 +25,7 @@ import {
   partnerPose,
   restPose,
   type DuetRole,
+  type Hold,
   type Jelly,
   type JellyPalette,
   type JellyQuality,
@@ -37,6 +38,7 @@ import type { ActiveVoice } from "../useJellyVoice";
 
 import {
   mouthAt,
+  longPlushScale,
   PET_COLORS,
   wornCosmetics,
   type CosmeticSlot,
@@ -47,6 +49,7 @@ import { createCongaStep, danceConga, type CongaDance } from "./congaStep";
 import Cosmetic from "./Cosmetic";
 import HandHeld, { HandWorn } from "./HandHeld";
 import SignBoard from "./SignBoard";
+import { useOverscan } from "./useOverscan";
 
 /** Ein Jelly ohne Angabe trägt nichts. */
 const NOTHING_WORN: Equipped = {};
@@ -94,6 +97,16 @@ function touchFrame({ boopedAt, petting, lean }: CharacterTouch) {
     boop: boopedAt === null ? undefined : (performance.now() - boopedAt) / 1000,
     petting: petting ? 1 : 0,
     lean: lean.current,
+  };
+}
+
+/** Nur Einzelgesten haben einen eigenen Zeitverlauf im Jelly. */
+function currentEmote(emote: CharacterProps["emote"]) {
+  if (!emote || !isEmoteKey(emote.key)) return;
+  return {
+    key: emote.key,
+    elapsed: (performance.now() - emote.startedAt) / 1000,
+    seconds: emote.seconds,
   };
 }
 
@@ -177,11 +190,13 @@ function WornCosmetics({
   worn,
   ink,
   handsFree,
+  grip,
 }: {
   jelly: Jelly;
   worn: ReturnType<typeof wornCosmetics>;
   ink: string;
   handsFree: boolean;
+  grip: ReturnType<typeof useGrip>;
 }) {
   const held = worn.find((item) => item.slot === "hands");
   const deep = Boolean(held && cosmeticLook(held.id).behind);
@@ -201,29 +216,42 @@ function WornCosmetics({
   return (
     <>
       {createPortal(draw(["head", "face"]), jelly.faceAnchor)}
-      <HandHeld jelly={jelly} hold={holdOf(held?.id)} visible={handsFree}>
+      <HandHeld jelly={jelly} hold={grip.hold} scale={grip.scale} visible={handsFree}>
         {draw(["hands"], HELD_LAYER)}
       </HandHeld>
       <HandWorn jelly={jelly} hands={handsOf(held?.id ?? "")} visible={handsFree}>
         {draw(["hands"], HELD_LAYER, true)}
       </HandWorn>
-      {draw(["body", "aura"], undefined, false, deep)}
+      {draw(["body"], undefined, false, deep)}
     </>
   );
 }
 
-/**
- * Ob das Jelly etwas hält und wie: eine Tafel immer an ihren Kanten, Gehaltenes so, wie es das
- * will. Ohne Modell zeigt ein Cosmetic nichts, dann hielte das Jelly leere Hände hin.
- */
-function holdingOf(worn: ReturnType<typeof wornCosmetics>, sign: boolean) {
-  const held = worn.find((item) => item.slot === "hands");
-  const holdsModel = Boolean(held && hasCosmeticModel(held.id));
-  return { holding: sign || holdsModel, hold: sign ? undefined : holdOf(held?.id) };
+/** Das lange Plüschtier und die beiden Griffstellen zusammen ins feste Pet-Fenster einpassen. */
+function useGrip(worn: ReturnType<typeof wornCosmetics>, fit: boolean) {
+  const key = worn.find((item) => item.slot === "hands")?.id;
+  const height = useThree((state) => state.size.height);
+  const overscan = useOverscan();
+  const scale = fit && key === "long-schnoerbi" ? longPlushScale(height / overscan) : 1;
+  const hold = useMemo<Hold>(() => {
+    const rest = holdOf(key);
+    if (scale === 1) return rest;
+    const [left, right] = rest.hands;
+    return {
+      hands: [
+        { ...left, x: left.x * scale },
+        { ...right, x: right.x * scale },
+      ],
+      range: { ...rest.range, x: [-0.045, 0.045] },
+    };
+  }, [key, scale]);
+  return { hold, scale, holding: Boolean(key && hasCosmeticModel(key)) };
 }
 
 /** Eigenschaften des Pets in der Szene. */
 export interface CharacterProps {
+  /** Das Desktop-Fenster begrenzt die Länge des Plüschtiers. */
+  fitToWindow?: boolean;
   /** Farbvariante. */
   color: PetColor;
   /** Eigene Farben statt `color`, etwa für den Zauberer im Shop. Sollte stabil sein. */
@@ -252,10 +280,29 @@ export interface CharacterProps {
   conga?: CongaDance | null;
 }
 
+/** Hält die Szene nur so lange am Leben, wie ihr Jelly in der Canvas hängt. */
+function useJelly(
+  palette: JellyPalette,
+  quality: JellyQuality,
+  onJelly: CharacterProps["onJelly"],
+) {
+  const jelly = useMemo(() => createJelly(palette, quality), [palette, quality]);
+  // Fiber gibt `<primitive>`-Objekte nie selbst frei.
+  useEffect(() => () => disposeJelly(jelly), [jelly]);
+
+  useEffect(() => {
+    onJelly?.(jelly);
+    return () => onJelly?.(null);
+  }, [jelly, onJelly]);
+
+  return jelly;
+}
+
 /** Das Pet mit allen Teilen. Muss innerhalb von `<Canvas>` stehen. */
 export default function Character({
   color,
   palette: custom,
+  fitToWindow = false,
   pulse,
   reducedMotion,
   sign = null,
@@ -269,9 +316,10 @@ export default function Character({
   conga,
 }: CharacterProps) {
   const worn = wornCosmetics(equipped);
-  const { holding, hold } = holdingOf(worn, Boolean(sign));
+  const grip = useGrip(worn, fitToWindow);
+  const holding = Boolean(sign || grip.holding);
   const palette = custom ?? PET_COLORS[color];
-  const jelly = useMemo(() => createJelly(palette, quality), [palette, quality]);
+  const jelly = useJelly(palette, quality, onJelly);
   const motion = useRef(createMotion(pulse));
   const { stand, poseFrame } = useStand({ emote, role, reducedMotion, conga });
   const invalidate = useThree((state) => state.invalidate);
@@ -280,32 +328,18 @@ export default function Character({
   useEffect(() => invalidate(), [emote, sign, holding, jelly, equipped, invalidate]);
   useSettlingFrames(`${pulse} ${touch?.boopedAt} ${touch?.petting}`, reducedMotion);
 
-  // Fiber gibt `<primitive>`-Objekte nie selbst frei.
-  useEffect(() => () => disposeJelly(jelly), [jelly]);
-
-  useEffect(() => {
-    onJelly?.(jelly);
-    return () => onJelly?.(null);
-  }, [jelly, onJelly]);
-
   // Priorität -1: Vor den Kindern, damit die Tafel die Hände desselben Bildes liest. Eine positive
   // Priorität würde das Zeichnen von Fiber abschalten.
   useFrame(({ clock }, rawDelta) => {
     animateJelly(jelly, motion.current, {
       time: clock.elapsedTime,
+      aura: equipped.aura?.key,
       rawDelta,
       pulse,
       reducedMotion,
       holding,
-      hold,
-      emote:
-        emote && isEmoteKey(emote.key)
-          ? {
-              key: emote.key,
-              elapsed: (performance.now() - emote.startedAt) / 1000,
-              seconds: emote.seconds,
-            }
-          : undefined,
+      hold: sign ? undefined : grip.hold,
+      emote: currentEmote(emote),
       mouth: currentMouth(voiced, role, reducedMotion),
       touch: touch && touchFrame(touch),
     });
@@ -316,7 +350,13 @@ export default function Character({
   return (
     <group ref={stand}>
       <primitive object={jelly.root}>
-        <WornCosmetics jelly={jelly} worn={worn} ink={palette.outline} handsFree={!sign} />
+        <WornCosmetics
+          jelly={jelly}
+          worn={worn}
+          ink={palette.outline}
+          handsFree={!sign}
+          grip={grip}
+        />
         <SignBoard jelly={jelly} label={sign} color={color} reducedMotion={reducedMotion} />
       </primitive>
     </group>

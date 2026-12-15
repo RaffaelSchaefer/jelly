@@ -19,12 +19,15 @@ import { useRef, type ReactNode } from "react";
 export default function HandHeld({
   jelly,
   hold,
+  scale = 1,
   visible = true,
   children,
 }: {
   jelly: Jelly;
   /** Wie die Hände es halten (`holdOf` aus `@jelly/scene`). */
   hold: Hold;
+  /** Maßstab um die Griffmitte, mit unverändertem Abstand zum Bauch. */
+  scale?: number;
   /** Ausgeblendet bleibt das Modell geladen, etwa solange die Hände eine Tafel halten. */
   visible?: boolean;
   children: ReactNode;
@@ -40,7 +43,7 @@ export default function HandHeld({
   });
 
   return (
-    <object3D ref={holder} visible={visible}>
+    <object3D ref={holder} visible={visible} scale={[scale, scale, 1]}>
       <object3D position={[-rest.x, -rest.y, 0]}>{children}</object3D>
     </object3D>
   );

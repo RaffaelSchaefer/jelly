@@ -27,7 +27,7 @@ const RICH = { ...PREVIEW_ME, cosmetics: COSMETICS.map((item) => item.id) };
 
 describe("studio regions", () => {
   it("offers every owned cosmetic in exactly one region", () => {
-    const offered = ["kopf", "gesicht", "haende", "koerper"].flatMap((id) =>
+    const offered = ["kopf", "gesicht", "haende", "koerper", "aura"].flatMap((id) =>
       items(id, RICH).flatMap((item) => (item.id ? [item.id] : [])),
     );
     expect(offered.sort()).toEqual(COSMETICS.map((item) => item.id).sort());

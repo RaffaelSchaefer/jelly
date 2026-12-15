@@ -136,6 +136,25 @@ function createSpotlight(event: StageEvent, highlighterId: number, now: number):
   return [{ playerId, startedAt: now, endsAt, kind: "spotlight", hue }];
 }
 
+/** An active highlight replaces the equipped aura. Dim news lights leave it alone. */
+export function visibleAura(
+  key: string | undefined,
+  effects: StageEffect[],
+  playerId: number,
+  now: number,
+) {
+  if (!key) return undefined;
+  const highlighted = effects.some(
+    (effect) =>
+      effect.kind === "spotlight" &&
+      effect.strength === undefined &&
+      effect.playerId === playerId &&
+      effect.startedAt <= now &&
+      now < effect.endsAt,
+  );
+  return highlighted ? undefined : key;
+}
+
 /** Returns how bright a beam of light is at this moment, from 0 to 1. */
 export function calculateSpotlightPresence(effect: StageEffect, now: number): number {
   const coming = (now - effect.startedAt) / SPOTLIGHT_ON_MS;
