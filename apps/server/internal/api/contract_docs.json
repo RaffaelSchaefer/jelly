@@ -710,7 +710,7 @@
     },
     {
       "type": "highlight",
-      "meaning": "A jelly lights up so it can be found. It shows the aura `cosmetic_key` instead of its own one until `ends_at`.",
+      "meaning": "A spotlight marks the jelly until `ends_at`. Its equipped aura is hidden during the spotlight and restored afterward. The stage and map do not use `cosmetic_key` to render the spotlight.",
       "player": "who asked",
       "payload": "`{\"target_id\",\"ends_at\",\"cosmetic_key\"}`"
     },
