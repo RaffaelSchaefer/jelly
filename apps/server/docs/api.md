@@ -71,7 +71,7 @@ Aktuelle Version: **1.48.0**
 | 1.15.0  | Neues Cosmetic `headset-neutral` im Katalog, ab Level 2 frei wie `headset` |
 | 1.14.0  | Einheitliche Namen: `ends_at`, `follow`, `stack_level`, `partner_id`. Weniger Fehlercodes, `unlock` im Katalog, `rules` in `GET /lans/current` samt `rules.changed`, `xp_per_level` je LAN. Alles, was endet, meldet sich per Ereignis. `PATCH /admin/api/lans/{id}/rules` ändert einzelne Regeln, der Admin-Weg `rotate-token` entfällt |
 | 1.13.0  | `rotation` in `areas` und in der Kartendatei: Zonen stehen in jedem Winkel, Hindernisse und Plätze drehen sich mit |
-| 1.12.0  | `gathering` in `GET /stage`, Ereignis `gathering.changed`, Wege `food` und `ceremony`: Essens-Event und Siegerehrung. `highlight` nennt `cosmetic_key`, das Hervorheben wird eine kurze Aura. `glow-aura` und `highlight-aura` im Katalog |
+| 1.12.0  | `gathering` in `GET /stage`, Ereignis `gathering.changed`, Wege `food` und `ceremony`: Essens-Event und Siegerehrung. `highlight` nennt `cosmetic_key`. `glow-aura` und `highlight-aura` im Katalog |
 | 1.11.0  | Brechend: `desk`, `cable` und `snackbar` sind keine Zuweisungen mehr, sondern Props. Neu in `areas`: `blocks`, `prop`, `name`, Positionen dürfen Bruchteile haben. Neue Zuweisungen `queue`, `public`, `spectators`, `winner`. Kartenformat mit `PUT /admin/api/lans/{id}/map`. `POST /trips/goto` lehnt blockende Zonen ab, Jellies füllen die Fläche von `queue`-Zonen |
 | 1.10.0  | Brechend: `POST /auth/redeem` nimmt das Secret an, das Konto tritt bei und behält es, Sitzplatz-Codes holen kein Konto mehr zurück und können an ein Konto gebunden sein, `seat_assigned` in der Antwort. Neu: `POST /auth/recover` und `POST /admin/api/players/{id}/recovery-code`. `area_occupied` entfällt |
 | 1.9.0   | `docs/openapi.json` beschreibt alle Wege, Parameter und Felder, dazu alle Fehlercodes und Stream-Nachrichten. Keine Änderung am Verhalten |
@@ -385,8 +385,10 @@ A fordert ein anderes Jelly auf, B bestätigt oder lehnt ab.
 - Versteckt oder löscht die Orga ein Jelly, verlässt es seinen Stapel wie beim Absteigen. Das Ereignis nennt dann keinen
   Spieler.
 - `stack_level` im Weg zählt die Jellies darunter. Erst wenn ein Jelly am Ende seines Wegs ankommt, steht es auf dieser Höhe.
-- `POST /highlights` mit `{"player_id"}` lässt ein Jelly für `highlight_seconds` aufleuchten, auch das eigene. Das Ereignis
-  nennt `cosmetic_key`, die Aura `highlight-aura` ersetzt so lange die getragene. Freischalten kann sie niemand.
+- `POST /highlights` mit `{"player_id"}` hebt ein Jelly für `highlight_seconds` hervor, auch das eigene.
+  Bühne und Karte zeigen bis `ends_at` einen Lichtstrahl. Eine ausgerüstete Aura bleibt dabei ausgeblendet und erscheint
+  danach wieder. `cosmetic_key` bleibt Teil des `highlight`-Ereignisses, bestimmt aber nicht die Darstellung des Effekts.
+  Auren sind eigenständige Cosmetics und ersetzen den Lichtstrahl nicht.
   Danach folgt das nächste erst nach `highlight_cooldown`, sonst `409 highlight_cooldown`.
 - Hebt ein Jelly, das nicht auf dem Stapel steht, dessen Spitze hervor, bekommen bei mindestens zwei Jellies alle darauf
   `lighthouse` und die Spitze zusätzlich `lighthouse-light`. Wer selbst auf dem Stapel steht, macht keinen Leuchtturm.
